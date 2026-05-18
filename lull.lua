@@ -1,7 +1,7 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-prompt-md-reading-guide-for-code
-local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
+local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the,help = {},{},[[
 NAME
       lull.lua - Num, Sym, head, cells, dist, tree
@@ -225,19 +225,19 @@ function m.show(node,pre) --> nil
 -- ## eg -------------------------------------------------------
 local eg = {}
 
-eg["--the"] = function() print(l.o(the)) end
+eg["--the"] = function() l.o2("the", the) end
 
 eg["--Sym"] = function(    sym)
   sym = Sym.new()
   for _,v in ipairs{"a","a","b","a","c"} do sym:add(v) end
-  assert(sym:mid()=="a",     "mode a")
+  assert(l.o2("mid", sym:mid()) == "a", "mode a")
   assert(sym:spread() > 0,   "entropy > 0")
   assert(sym:bin("z")=="z",  "bin identity") end
 
 eg["--Num"] = function(    num,b)
   num = Num.new()
   for _,v in ipairs{1,2,3,4,5} do num:add(v) end
-  assert(num:mid()==3, "mu")
+  assert(l.o2("mid", num:mid()) == 3, "mu")
   assert(abs(num:spread() - 1.5811) < 1E-3, "sd")
   assert(num:add("?")=="?", "skip ?")
   assert(num.n==5, "? not counted")
@@ -246,7 +246,7 @@ eg["--Num"] = function(    num,b)
 
 eg["--head"] = function(    cols)
   cols = m.head{"Age","name","Mpg+","Wt-","statusX"}
-  assert(#cols.all==5,           "5 cols")
+  assert(l.o2("#all", #cols.all) == 5, "5 cols")
   assert(#cols.x==2,             "Age,name = x")
   assert(#cols.y==2,             "Mpg+,Wt- = y")
   assert(cols.all[3].goal==1,    "Mpg+ maximize")
@@ -256,13 +256,14 @@ eg["--head"] = function(    cols)
 eg["--cells"] = function(    cols)
   cols = m.head{"X1","X2"}
   for _,r in ipairs{{1,1},{2,2},{3,3}} do m.cells(cols,r) end
-  assert(cols.all[1].n==3, "Num.n incremented") end
+  assert(l.o2("n", cols.all[1].n) == 3, "Num.n incremented") end
 
 eg["--dist"] = function(    cols,d1,d2)
   cols = m.head{"X1","X2"}
   for _,r in ipairs{{1,1},{2,2},{3,3},{4,4},{5,5}} do
     m.cells(cols,r) end
-  assert(m.dist(cols,{1,1},{1,1},the.p)==0, "self 0")
+  assert(l.o2("self", m.dist(cols,{1,1},{1,1},the.p)) == 0,
+         "self 0")
   d1 = m.dist(cols,{1,1},{2,2},the.p)
   d2 = m.dist(cols,{1,1},{5,5},the.p)
   assert(d2 > d1, "monotone w/ separation") end
@@ -272,21 +273,23 @@ eg["--cut"] = function(    cols,rows,us)
   for _,r in ipairs{{1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}} do
     rows[1+#rows] = m.cells(cols,r) end
   us = cols.x[1]:cut(rows, the.bins)
+  l.o2("Num cuts", us)
   assert(#us == the.bins - 1, "Num cut = bins-1 boundaries")
   us = cols.x[2]:cut(rows)
   table.sort(us)
   assert(#us==3 and us[1]=="a" and us[3]=="c", "Sym cut") end
 
-eg["--divides"] = function(    cols,rows,ls,rs,lsum,rsum,op1,op2)
+eg["--divides"] = function(   cols,rows,ls,rs,lsum,rsum,op1,op2)
   cols = m.head{"X1","name"}; rows = {}
   for _,r in ipairs{{1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}} do
     rows[1+#rows] = m.cells(cols,r) end
   ls,rs,lsum,rsum,op1,op2 =
     m.divides(cols.x[1], 2.5, rows, function(r) return r[1] end)
+  l.o2("split", {nl=#ls, nr=#rs, op1=op1, op2=op2})
   assert(#ls==2 and #rs==3, "Num split at 2.5")
   assert(op1=="<=" and op2==">", "Num ops")
-  assert(lsum.has[1]==1 and lsum.has[2]==1, "left counts 1,2")
-  assert(rsum.has[3]==1, "right counts 3") end
+  assert(lsum.has[1]==1 and lsum.has[2]==1, "left 1,2")
+  assert(rsum.has[3]==1, "right 3") end
 
 eg["--cuts"] = function(    cols,rows,best,y)
   seed(the.seed)
@@ -295,6 +298,7 @@ eg["--cuts"] = function(    cols,rows,best,y)
     {rand(), rand(), rand() < 0.5 and "a" or "b"}) end
   y = function(r) return r[3] end
   best = m.cuts(cols, rows, y, the.bins)
+  l.o2("best", {col=best.col.txt, v=best.v})
   assert(best and best.col and best.v,
          "cuts returns {col,v}") end
 
@@ -305,7 +309,7 @@ eg["--tree"] = function(    cols,rows,root,count)
   root = m.tree(cols, rows, the.leaf, the.p, the.bins)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
-  assert(count(root)==64, "all rows preserved") end
+  assert(l.o2("#rows", count(root)) == 64, "all preserved") end
 
 eg["--relevant"] = function(    cols,rows,root,leaf)
   seed(the.seed)
@@ -313,7 +317,7 @@ eg["--relevant"] = function(    cols,rows,root,leaf)
   for i=1,64 do rows[i] = m.cells(cols, {rand(), rand()}) end
   root = m.tree(cols, rows, the.leaf, the.p, the.bins)
   leaf = m.relevant(cols, root, {0.5, 0.5})
-  assert(#leaf < the.leaf * 2, "leaf small") end
+  assert(l.o2("#leaf", #leaf) < the.leaf*2, "leaf small") end
 
 eg["--show"] = function(    cols,rows,root)
   seed(the.seed)
@@ -322,13 +326,15 @@ eg["--show"] = function(    cols,rows,root)
   root = m.tree(cols, rows, the.leaf, the.p, the.bins)
   m.show(root) end
 
-eg["--all"] = function()
-  for k,fn in pairs(eg) do
-    if k~="--all" then print("--",k); fn() end end
+eg["--all"] = function(    ks)
+  ks={}; for k in pairs(eg) do
+    if k~="--all" then ks[1+#ks]=k end end
+  for _,k in ipairs(l.sort(ks)) do
+    seed(the.seed); print("--",k); eg[k]() end
   print("all pass") end
 
 the = l.settings(help)
 seed(the.seed)
 if (arg[0] or ""):find"lull%.lua$" then
-  l.main(the,eg,b4,_ENV) end
+  l.main(the,eg,b4) end
 return m

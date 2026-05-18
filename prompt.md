@@ -195,6 +195,36 @@ Clndrs, Volume, HpX, Model, origin, Lbs-, Acc+, Mpg+
 ```
 Note: rows sorted by disty (distance to reference optimum).
 
+## Eg pattern: trace + assert
+Every eg should:
+- print ≥1 labeled line of output (visible signal it ran)
+- check ≥1 `assert`
+
+Use `m.o2(s,x) --> x` as a chainable trace helper.
+Definition:
+```lua
+-- print "tag = pretty(x)"; return x (chainable in asserts)
+function m.o2(s,x) --> x
+  print(s.." =", m.o(x)); return x end
+```
+
+**Chain inside assert** when checking one simple value:
+```lua
+assert(m.o2("mid", num:mid()) == 3, "mu")
+assert(m.o2("#all", #cols.all) == 5, "5 cols")
+```
+
+**Standalone trace + asserts** when checking multiple
+properties:
+```lua
+m.o2("welford", {n=n, mu=mu, m2=m2})
+assert(n==5 and mu==3, "n,mu")
+assert(math.abs(m.sd(n,m2) - 1.5811) < 1E-3, "sd")
+```
+
+**Egs that already print** (like `m.show(tree)`) need no
+extra `o2` — their natural output counts.
+
 ## On "update"
 When user says `update`:
 1. Re-read all rules in this file

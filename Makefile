@@ -18,6 +18,16 @@ __gp(){ local b=$$(git branch --show-current 2>/dev/null); [[ -z $$b ]] && retur
   [[ -n $$(git status --porcelain 2>/dev/null) ]] && b="$$b*"; echo " $$b"; }
 __pw(){ pwd | awk -F/ '{print $$(NF-1)"/"$$NF}'; }
 PS1='\[\e[36m\]$$(__pw)\[\e[33m\]$$(__gp) \[\e[0m\][\!]\$$ '
+# ls colors (BSD via LSCOLORS, GNU via --color)
+export CLICOLOR=1
+export LSCOLORS=ExGxBxDxCxEgEdxbxgxcxd
+export LS_COLORS='di=34:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43'
+if command ls --color=auto / >/dev/null 2>&1; then
+  alias ls='ls --color=auto'
+else
+  alias ls='ls -G'; fi
+alias grep='grep --color=auto'
+export LESS='-R'
 alias ll='ls -la' gs='git status -s' gd='git diff' gl='git log --oneline -20'
 endef
 export BASHRC
