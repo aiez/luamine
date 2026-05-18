@@ -1,7 +1,6 @@
 <!-- Copyright (c) 2026 Tim Menzies, MIT License
 https://opensource.org/licenses/MIT -->
-<img width="500" align=right  
-     src="https://gist.github.com/user-attachments/assets/2405708a-6313-4a19-b9c8-ba026d68b1ea" />
+ <img width="300" align=right   alt="image" src="https://gist.github.com/user-attachments/assets/104e39e9-7cdc-49dc-9057-227db0adf265">
 
 
 ![Purpose](https://img.shields.io/badge/Purpose-AI·Applications·Teaching-7b68ee?logo=githubcopilot&logoColor=white)
@@ -12,5 +11,4 @@ https://opensource.org/licenses/MIT -->
 
 ### A little Lua library
 
-<a href="http://tiny.cc/lull"><img
-align=middle  src="https://tiny.cc/tiny/qr-image/tiny.cc~lull~l~150.png"></a>&nbsp;quick&nbsp;link&nbsp;=&nbsp;http://tiny.cc/lull
+<a href="http://tiny.cc/lull">http://tiny.cc/lull</a> 
