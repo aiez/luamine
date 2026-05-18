@@ -1,5 +1,6 @@
 #!/usr/bin/env lua
--- Code conventions: tiny.cc/lull#file-prompt-md-reading-guide-for-code
+-- conventions:
+--   tiny.cc/lull#file-prompt-md-reading-guide-for-code
 local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
 local m,the,help = {},{},[[
 NAME
@@ -76,8 +77,9 @@ function m.keysort(t,fn,    d) --> t
 
 -- ## stats ----------------------------------------------------
 
--- online n,mu,m2 update for stdev
-function m.welford(v,w,n,mu,m2,    d) --> n,mu,m2
+-- online n,mu,m2 update for stdev (w defaults to 1)
+function m.welford(v,n,mu,m2,w,    d) --> n,mu,m2
+  w = w or 1
   n=n+w; d=v-mu; mu=mu+w*d/n; return n,mu, m2+w*d*(v-mu) end
 
 -- highest-count key in dict
@@ -127,7 +129,8 @@ function m.csv(filename,    f) --> fn
 -- parse `key=default` from help; return settings table
 function m.settings(s,    u) --> u
   u={}
-  for k,v in s:gmatch"[-]%S+%s+(%w+)=(%S+)" do u[k]=m.thing(v) end
+  for k,v in s:gmatch"[-]%S+%s+(%w+)=(%S+)" do
+    u[k] = m.thing(v) end
   return u end
 
 -- parse argv: -k val updates the, --name runs eg; rogue-check
@@ -158,7 +161,7 @@ eg["--sort"] = function(    t)
 eg["--welford"] = function(    n,mu,m2)
   n,mu,m2 = 0,0,0
   for _,v in ipairs{1,2,3,4,5} do
-    n,mu,m2 = m.welford(v,1,n,mu,m2) end
+    n,mu,m2 = m.welford(v,n,mu,m2) end
   assert(n==5, "n")
   assert(mu==3, "mu")
   assert(math.abs(m.sd(n,m2) - 1.5811) < 1E-3, "sd") end
@@ -204,7 +207,7 @@ eg["--gauss"] = function(    n,mu,m2,v)
   n,mu,m2 = 0,0,0
   for _=1,1000 do
     v = 2*(rand()+rand()+rand()) - 3
-    n,mu,m2 = m.welford(v,1,n,mu,m2) end
+    n,mu,m2 = m.welford(v,n,mu,m2) end
   assert(math.abs(mu) < 0.1, "mu ~ 0")
   assert(math.abs(m.sd(n,m2) - 1) < 0.1, "sd ~ 1") end
 

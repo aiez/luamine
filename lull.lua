@@ -1,9 +1,10 @@
 #!/usr/bin/env lua
--- Code conventions: tiny.cc/lull#file-prompt-md-reading-guide-for-code
+-- conventions:
+--   tiny.cc/lull#file-prompt-md-reading-guide-for-code
 local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
 local m,the,help = {},{},[[
 NAME
-      lull.lua - AI primitives (Num, Sym, head, cells, dist, tree)
+      lull.lua - Num, Sym, head, cells, dist, tree
 
   SYNOPSIS
       lull.lua [-b N] [-l N] [-p N] [-s N] [--ACTION]
@@ -73,9 +74,9 @@ function Num.new(s,at) --> num
                      goal=(s or ""):find"-$" and 0 or 1}) end
 
 -- welford update; skip "?"
-function Num.add(i,v,    w) --> v
+function Num.add(i,v,w) --> v
   if v=="?" then return v end
-  i.n,i.mu,i.m2 = l.welford(v, w or 1, i.n, i.mu, i.m2)
+  i.n,i.mu,i.m2 = l.welford(v, i.n, i.mu, i.m2, w)
   return v end
 
 -- mu = mid
@@ -294,7 +295,8 @@ eg["--cuts"] = function(    cols,rows,best,y)
     {rand(), rand(), rand() < 0.5 and "a" or "b"}) end
   y = function(r) return r[3] end
   best = m.cuts(cols, rows, y, the.bins)
-  assert(best and best.col and best.v, "cuts returns {col,v}") end
+  assert(best and best.col and best.v,
+         "cuts returns {col,v}") end
 
 eg["--tree"] = function(    cols,rows,root,count)
   seed(the.seed)
@@ -327,5 +329,6 @@ eg["--all"] = function()
 
 the = l.settings(help)
 seed(the.seed)
-if (arg[0] or ""):find"lull%.lua$" then l.main(the,eg,b4,_ENV) end
+if (arg[0] or ""):find"lull%.lua$" then
+  l.main(the,eg,b4,_ENV) end
 return m

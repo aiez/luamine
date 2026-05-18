@@ -5,7 +5,8 @@
 
 ### Names (HINT: name = type)
 - `i` = self (never int) | `n` = int/count/idx
-- `s`/`v` = str/scalar | `fn`/`ok` = cb/bool | `t` = generic table
+- `s`/`v` = str/scalar | `fn`/`ok` = cb/bool
+- `t` = generic table
 - `num`/`sym`/`data`/`node`/`col`/`cut` = class instances
 - `at` = idx | `err` = delta | `lo`/`hi` = bounds
 - `mu`/`sd` = mean/stdev
@@ -89,7 +90,8 @@ Tag stages: `-- ## update ---`
 - KISS: one func one job
 - ZIP: max logic/screen, min whitespace
 - HINT: names act as types
-- Indent 2, width ≤65, `local` all standalone funcs
+- Indent 2, width ≤65 **everywhere** (code, comments,
+  help string, asserts), `local` all standalone funcs
 
 ## Header file (gist landing)
 Filename starts with low-ASCII (e.g. `+name.md`) so it sorts
@@ -138,9 +140,12 @@ local lull = require"lull"
 ## File skeleton
 ```lua
 #!/usr/bin/env lua
--- Conventions: tiny.cc/lull#file-prompt-md-reading-guide-for-code
+-- conventions:
+--   tiny.cc/lull#file-prompt-md-reading-guide-for-code
 local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
-local m,the,help = {},{},[[ ... NAME, SYNOPSIS, OPTIONS, ACTIONS ... ]]
+local m,the,help = {},{},[[
+NAME, SYNOPSIS, OPTIONS, ACTIONS
+]]
 local floor,exp = math.floor, math.exp     -- aliases as needed
 local l = require"lib"                     -- skip in lib.lua
 
