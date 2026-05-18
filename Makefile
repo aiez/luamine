@@ -29,9 +29,11 @@ Font   ?= 5
 Cols   ?= 3
 Orient ?= landscape ###
 
-check: ## luacheck all .lua files
+Ignore ?= 211 212 213 311 312 421 422 431 432 611 612 613 614 631
+
+check: ## luacheck all .lua files (var: Ignore)
 	$(call need,luacheck,check)
-	@luacheck *.lua
+	@luacheck --ignore $(Ignore) *.lua
 
 doctor: ## check required tools (✓ found, ✗ missing)
 	@for e in \

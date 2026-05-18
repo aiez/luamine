@@ -14,6 +14,7 @@ https://opensource.org/licenses/MIT -->
 <a href="http://tiny.cc/lull">http://tiny.cc/lull</a>
 
 ### Files
-- [lull.lua](#file-lull-lua) — source
+- [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
+- [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, head, dist, tree, ...)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi targets
 - [prompt.md](#file-prompt-md) — style guide (LLM prompt)
