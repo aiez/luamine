@@ -16,4 +16,5 @@ https://opensource.org/licenses/MIT -->
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, head, dist, tree, ...)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi targets
-- [prompt.md](#file-prompt-md) — style guide (LLM prompt)
+- [style.md](#file-style-md) — read-fast cheat sheet for code
+- [CONTRIBUTING.md](#file-contributing-md) — rules, header conventions, Makefile, "update" workflow

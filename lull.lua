@@ -1,6 +1,6 @@
 #!/usr/bin/env lua
 -- conventions:
---   tiny.cc/lull#file-prompt-md-reading-guide-for-code
+--   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the,help = {},{},[[
 NAME
