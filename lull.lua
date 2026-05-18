@@ -1,8 +1,7 @@
 #!/usr/bin/env lua
+-- Code conventions: tiny.cc/lull#file-prompt-md-reading-guide-for-code
 local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
-local l = require"lib"
-local m,eg = {},{}
-local help = [[
+local m,the,help = {},{},[[
 NAME
       lull.lua - AI primitives (Num, Sym, head, cells, dist, tree)
 
@@ -30,17 +29,16 @@ NAME
       --relevant    descend tree to leaf
       --show        print tree as if/else rules
 ]]
-local floor,exp  = math.floor, math.exp
-local min,max    = math.min, math.max
-local abs        = math.abs
-local rand,seed  = math.random, math.randomseed
-local the
+local floor,exp,abs = math.floor, math.exp, math.abs
+local min,max,rand,seed =
+        math.min, math.max, math.random, math.randomseed
+local l = require"lib"
 
 -- ## Sym ------------------------------------------------------
 
 -- ctor for Sym col
 local Sym = {}
-function Sym.new(s,at) --> t
+function Sym.new(s,at) --> sym
   return l.new(Sym, {at=at or 0, txt=s or "", has={}}) end
 
 -- bump count for v with weight w
@@ -56,7 +54,7 @@ function Sym.mid(i) --> v
   return l.mode(i.has) end
 
 -- entropy = spread
-function Sym.spread(i) --> n
+function Sym.spread(i) --> qty
   return l.ent(i.has) end
 
 -- unique vals as cut points
@@ -70,7 +68,7 @@ m.Sym = Sym
 
 -- ctor for Num col (goal: + max, - min)
 local Num = {}
-function Num.new(s,at) --> t
+function Num.new(s,at) --> num
   return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
                      goal=(s or ""):find"-$" and 0 or 1}) end
 
@@ -81,25 +79,25 @@ function Num.add(i,v,    w) --> v
   return v end
 
 -- mu = mid
-function Num.mid(i) --> n
+function Num.mid(i) --> qty
   return i.mu end
 
 -- sd = spread
-function Num.spread(i) --> n
+function Num.spread(i) --> qty
   return l.sd(i.n, i.m2) end
 
 -- sigmoid-normalize v to 0..1
-function Num.norm(i,v) --> n
+function Num.norm(i,v) --> qty
   v = (v - i.mu) / (i:spread() + 1E-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
 
 -- bin index 0..bins-1 (or "?" passthrough)
-function Num.bin(i,v,bins) --> v|n
+function Num.bin(i,v,bins) --> v|qty
   return v=="?" and v or floor(bins * i:norm(v)) end
 
--- cut points = quantile boundaries
-function Num.cut(i,rows,bins) --> t
-  return l.slices(l.values(rows,i.at), bins) end
+-- cut points = quantile boundaries (sorts values first)
+function Num.cut(i,rows,bins) --> tbl
+  return l.slices(l.sort(l.values(rows,i.at)), bins) end
 
 m.Num = Num
 
@@ -107,7 +105,7 @@ m.Num = Num
 
 -- parse header names → {all,x,y,klass}. Caps=Num else Sym.
 -- Suffix: X=skip, -=goal min, +=goal max, !=klass.
-function m.head(names,    col,all,x,y,klass) --> t
+function m.head(names,    col,all,x,y,klass) --> tbl
   all,x,y = {},{},{}
   for at,s in ipairs(names) do
     col = l.push(all, (s:match"^[A-Z]" and Num or Sym).new(s,at))
@@ -122,7 +120,7 @@ function m.cells(cols,row) --> row
   return row end
 
 -- Minkowski dist over x cols
-function m.dist(cols,r1,r2,p,    d,n,v1,v2) --> n
+function m.dist(cols,r1,r2,p,    d,n,v1,v2) --> qty
   d,n = 0,0
   for _,c in ipairs(cols.x) do
     n = n+1
@@ -174,7 +172,7 @@ function m.far(cols,rows,r1,p,    d) --> row
   return l.keysort(rows, d)[floor(#rows * 0.9)] end
 
 -- two far poles + their distance
-function m.poles(cols,rows,p,    a,b) --> a,b,n
+function m.poles(cols,rows,p,    a,b) --> row,row,qty
   a = m.far(cols, rows, rows[rand(#rows)], p)
   b = m.far(cols, rows, a, p)
   return a, b, m.dist(cols, a, b, p) end
@@ -190,7 +188,7 @@ function m.half(cols,rows,a,b,c,p,    xs,ls,rs,mid) --> ls,rs
   return ls,rs end
 
 -- fastmap bi-cluster; recurse until #rows < leaf
-function m.tree(cols,rows,leaf,p,bins,    --> t
+function m.tree(cols,rows,leaf,p,bins,    --> tbl
                 a,b,c,ls,rs,east,y,best)
   if #rows >= leaf then
     a,b,c = m.poles(cols,rows,p)
@@ -224,6 +222,7 @@ function m.show(node,pre) --> nil
   m.show(node.right, pre.."| ") end
 
 -- ## eg -------------------------------------------------------
+local eg = {}
 
 eg["--the"] = function() print(l.o(the)) end
 

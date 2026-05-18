@@ -1,7 +1,7 @@
 #!/usr/bin/env lua
+-- Code conventions: tiny.cc/lull#file-prompt-md-reading-guide-for-code
 local b4={}; for k,_ in pairs(_ENV) do b4[k]=k end
-local m,eg = {},{}
-local help = [[
+local m,the,help = {},{},[[
 NAME
       lib.lua - generic helpers (list, stats, csv, cli, o)
 
@@ -24,9 +24,8 @@ NAME
       --csv         stream csv rows
       --gauss       1k sum-of-3 rand
 ]]
-local log,floor,exp = math.log, math.floor, math.exp
-local rand,seed     = math.random, math.randomseed
-local the
+local log,floor,rand,seed =
+        math.log, math.floor, math.random, math.randomseed
 
 -- ## list -----------------------------------------------------
 
@@ -56,9 +55,9 @@ function m.values(rows,at,    u) --> u
           if r[at]~="?" then u[1+#u]=r[at] end end
   return u end
 
--- n-1 quantile slice boundaries → new list
+-- n-1 quantile slice boundaries (caller must pre-sort)
 function m.slices(t,n,    u,step) --> u
-  m.sort(t); u,step = {}, #t / n
+  u,step = {}, #t / n
   for k=1,n-1 do u[k]=t[floor(k*step)] end
   return u end
 
@@ -87,11 +86,11 @@ function m.mode(t,    out,N) --> out
   return out end
 
 -- stdev from welford state
-function m.sd(n,m2) --> n
+function m.sd(n,m2) --> qty
   return n<2 and 0 or (m2/(n-1))^0.5 end
 
 -- shannon entropy in bits
-function m.ent(t,    e,N) --> n
+function m.ent(t,    e,N) --> qty
   e,N=0,0
   for _,n in pairs(t) do N=N+n end
   for _,n in pairs(t) do e=e - n/N * log(n/N,2) end
@@ -104,7 +103,7 @@ function m.thing(s) --> v
   return s=="true" or (s~="false" and (tonumber(s) or s)) end
 
 -- pretty-print any value
-function m.o(x,    u,kv) --> s
+function m.o(x,    u,kv) --> str
   if type(x)=="number" then
     return floor(x)==x and floor(x) or ("%.2f"):format(x) end
   if type(x)~="table" then return tostring(x) end
@@ -146,6 +145,7 @@ function m.main(the,eg,b4,env,    a,hit) --> nil
     if not b4[k] then print("rogue?",k) end end end
 
 -- ## eg -------------------------------------------------------
+local eg = {}
 
 eg["--the"] = function() print(m.o(the)) end
 
