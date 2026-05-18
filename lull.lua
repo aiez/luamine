@@ -2,10 +2,10 @@
 -- luacheck: ignore 211 212 213 311 312 421 422 431 432 611 612 613 614 631
 local the,help = {},[[
 NAME
-      tree.lua - num/sym stats, welford, binning, fastmap tree
+      lull.lua - num/sym stats, welford, binning, fastmap tree
 
   SYNOPSIS
-      tree.lua [-b N] [-l N] [-s N] [--ACTION]
+      lull.lua [-b N] [-l N] [-s N] [--ACTION]
 
   OPTIONS
       -b  bins=10   bin count for Num:bin
@@ -129,7 +129,7 @@ function cli(the,arg,    hit)
           hit = true; break end end
       assert(hit, "bad flag: "..txt) end end end
 
-function csv(src,  f)
+function csv(src,    f)
   f = io.open(src)
   return function(      s,u)
     s = f:read()
@@ -144,7 +144,7 @@ local Sym={}
 function Sym.new(s,at)    
   return new(Sym,{at=at or 0, txt=s or "", has={}}) end
 
-function Sym.add(i,v,  w) i.has[v]=(w or 1) + (i.has[v] or 0) end
+function Sym.add(i,v,    w) i.has[v]=(w or 1) + (i.has[v] or 0) end
 function Sym.bin(i,v)     return v end
 function Sym.mid(i)       return mode(i.has) end
 function Sym.spread(i)    return ent(i.has) end
@@ -159,7 +159,7 @@ function Num.new(s,at)
   return new(Num,{at=at or 0, txt=s or "", n=0, mu=0, m2=0,
                   goal=(s or ""):find"-$" and 0 or 1}) end
 
-function Num.add(i,v,  w)
+function Num.add(i,v,    w)
   if v=="?" then return v end
   i.n, i.mu, i.m2 = welford(v, w or 1, i.n, i.mu, i.m2)
   return v end
@@ -189,7 +189,7 @@ function divides(col, v, rows, y,    ls,rs,lsum,rsum,x,match)
          col.mu and "<=" or "==", col.mu and ">" or "~=", v end
 
 -- ## Data ------------------------------------------------------
-function head(names,    col, all, x, y, klass)
+function head(names,    col,all,x,y,klass)
   all, x, y = {}, {}, {}
   for at,s in ipairs(names) do
     col = push(all, (s:match"^[A-Z]" and Num or Sym).new(s,at))
@@ -217,7 +217,7 @@ function cuts(cols,rows,y,
   return best end
 
 -- ## Tree ------------------------------------------------------
-function dist(cols, r1, r2,    d, n, p, v1, v2)
+function dist(cols,r1,r2,    d,n,p,v1,v2)
   d, n, p = 0, 0, the.p
   for _,c in ipairs(cols.x) do
     n  = n + 1
@@ -235,12 +235,12 @@ function far(cols, rows, r1,     d)
   d = function(r) return dist(cols,r1,r) end
   return keysort(rows, d)[floor(#rows * 0.9)] end
 
-function poles(cols, rows,    a, b)
+function poles(cols,rows,    a,b)
   a = far(cols, rows, rows[rand(#rows)])
   b = far(cols, rows, a)
   return a, b, dist(cols, a, b) end
 
-function half(cols, rows, a, b, c,    xs, ls, rs, m)
+function half(cols,rows,a,b,c,    xs,ls,rs,m)
   xs = keysort(rows, function(r,    da, db)
         da, db = dist(cols,r,a), dist(cols,r,b)
         return (da*da + c*c - db*db) / (2*c + 1E-32) end)
@@ -249,7 +249,7 @@ function half(cols, rows, a, b, c,    xs, ls, rs, m)
     if i <= m then ls[1+#ls]=r else rs[1+#rs]=r end end
   return ls, rs end
 
-function tree(cols, rows,    a,b,c, ls,rs, east, y, best)
+function tree(cols,rows,    a,b,c,ls,rs,east,y,best)
   if #rows >= the.leaf then
     a, b, c = poles(cols, rows)
     ls, rs  = half(cols, rows, a, b, c)
@@ -263,7 +263,7 @@ function tree(cols, rows,    a,b,c, ls,rs, east, y, best)
         return best end end end
   return {rows=rows, leaf=true} end
 
-function relevant(cols, node, row,    x, go)
+function relevant(cols,node,row,    x,go)
   while not node.leaf do
     x  = row[node.col.at]
     if x == "?" then return node.rows end
@@ -334,21 +334,21 @@ eg["--csv"] = function(    tmp,f,rows,row)
   assert(rows[1][1] == "a" and rows[1][3] == "c", "header")
   assert(rows[2][1] == 1 and rows[2][3] == 3, "coerced ints") end
 
-eg["--Sym"] = function(    s)
-  s = Sym.new()
-  for _,v in ipairs{"a","a","b","a","c"} do s:add(v) end
-  assert(s:mid() == "a", "mode a")
-  assert(s:spread() > 0, "entropy > 0")
-  assert(s:bin("z") == "z", "bin identity") end
+eg["--Sym"] = function(    sym)
+  sym = Sym.new()
+  for _,v in ipairs{"a","a","b","a","c"} do sym:add(v) end
+  assert(sym:mid() == "a", "mode a")
+  assert(sym:spread() > 0, "entropy > 0")
+  assert(sym:bin("z") == "z", "bin identity") end
 
-eg["--Num"] = function(    n)
-  n = Num.new()
-  for _,v in ipairs{1,2,3,4,5} do n:add(v) end
-  assert(n:mid() == 3, "mu")
-  assert(math.abs(n:spread() - 1.5811) < 1E-3, "sd")
-  assert(n:add("?") == "?", "skip ?")
-  assert(n.n == 5, "? not counted")
-  local b = n:bin(3)
+eg["--Num"] = function(    num,b)
+  num = Num.new()
+  for _,v in ipairs{1,2,3,4,5} do num:add(v) end
+  assert(num:mid() == 3, "mu")
+  assert(math.abs(num:spread() - 1.5811) < 1E-3, "sd")
+  assert(num:add("?") == "?", "skip ?")
+  assert(num.n == 5, "? not counted")
+  b = num:bin(3)
   assert(b >= 0 and b <= the.bins, "bin range") end
 
 eg["--head"] = function(    cols)
@@ -362,7 +362,7 @@ eg["--head"] = function(    cols)
   assert(cols.all[4].goal == 0,  "Wt- minimize")
   assert(cols.all[5].goal == nil,"statusX ignored from xy") end
 
-eg["--dist"] = function(    cols, d1, d2)
+eg["--dist"] = function(    cols,d1,d2)
   cols = head{"X1","X2"}
   for _,r in ipairs{{1,1},{2,2},{3,3},{4,4},{5,5}} do cells(cols,r) end
   assert(dist(cols,{1,1},{1,1}) == 0, "self dist 0")
@@ -370,7 +370,7 @@ eg["--dist"] = function(    cols, d1, d2)
   d2 = dist(cols,{1,1},{5,5})
   assert(d2 > d1, "monotone w/ separation") end
 
-eg["--tree"] = function(    cols, rows, root, count)
+eg["--tree"] = function(    cols,rows,root,count)
   seed(the.seed)
   cols = head{"X1","X2"}; rows = {}
   for i=1,64 do rows[i] = cells(cols, {rand(), rand()}) end
@@ -379,7 +379,7 @@ eg["--tree"] = function(    cols, rows, root, count)
                       return count(n.left) + count(n.right) end
   assert(count(root) == 64, "all rows preserved") end
 
-eg["--relevant"] = function(    cols, rows, root, leaf)
+eg["--relevant"] = function(    cols,rows,root,leaf)
   seed(the.seed)
   cols = head{"X1","X2"}; rows = {}
   for i=1,64 do rows[i] = cells(cols, {rand(), rand()}) end
@@ -387,14 +387,14 @@ eg["--relevant"] = function(    cols, rows, root, leaf)
   leaf = relevant(cols, root, {0.5, 0.5})
   assert(#leaf < the.leaf * 2, "leaf small") end
 
-eg["--show"] = function(    cols, rows, root)
+eg["--show"] = function(    cols,rows,root)
   seed(the.seed)
   cols = head{"X1","X2"}; rows = {}
   for i=1,32 do rows[i] = cells(cols, {rand(), rand()}) end
   root = tree(cols, rows)
   show(root) end
 
-eg["--cut"] = function(    cols, rows, us)
+eg["--cut"] = function(    cols,rows,us)
   cols = head{"X1","name"}; rows = {}
   for _,r in ipairs{{1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}} do
     rows[1+#rows] = cells(cols, r) end
@@ -404,7 +404,7 @@ eg["--cut"] = function(    cols, rows, us)
   table.sort(us)
   assert(#us == 3 and us[1]=="a" and us[3]=="c", "Sym cut = uniques") end
 
-eg["--divides"] = function(    cols, rows, ls, rs, lsum, rsum, op1, op2)
+eg["--divides"] = function(    cols,rows,ls,rs,lsum,rsum,op1,op2)
   cols = head{"X1","name"}; rows = {}
   for _,r in ipairs{{1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}} do
     rows[1+#rows] = cells(cols, r) end
@@ -418,7 +418,7 @@ eg["--divides"] = function(    cols, rows, ls, rs, lsum, rsum, op1, op2)
   assert(#ls == 2 and #rs == 3, "Sym split eq a")
   assert(op1 == "==" and op2 == "~=", "Sym ops") end
 
-eg["--cuts"] = function(    cols, rows, best, y)
+eg["--cuts"] = function(    cols,rows,best,y)
   seed(the.seed)
   cols = head{"X1","X2","class!"}; rows = {}
   for _=1,40 do rows[1+#rows] =

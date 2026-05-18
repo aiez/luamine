@@ -11,4 +11,9 @@ https://opensource.org/licenses/MIT -->
 
 ### A little Lua library
 
-<a href="http://tiny.cc/lull">http://tiny.cc/lull</a> 
+<a href="http://tiny.cc/lull">http://tiny.cc/lull</a>
+
+### Files
+- [lull.lua](#file-lull-lua) — source
+- [Makefile](#file-makefile) — build, lint, pdf, sh, vi targets
+- [prompt.md](#file-prompt-md) — style guide (LLM prompt)
