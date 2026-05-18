@@ -8,8 +8,7 @@ https://opensource.org/licenses/MIT -->
 ![Language](https://img.shields.io/badge/Language-Lua-000080?logo=lua&logoColor=white)
 [![Author](https://img.shields.io/badge/Author-timm-dc143c?logo=readme&logoColor=white)](https://timm.fyi)
 
-
-### A little Lua library
+### A little learning library in Lua
 
 <a href="http://tiny.cc/lull">http://tiny.cc/lull</a>
 
