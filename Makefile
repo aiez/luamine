@@ -100,10 +100,11 @@ end style
 endef
 export LUASSH
 
-DATA ?= auto.csv # for cv-c, cv-r
-M    ?= 20       # for cv-c, cv-r
-N    ?= 5        # for cv-c, cv-r
-SEED ?= 1        # for cv-c, cv-r
+DATA ?= auto.csv             # for cv-syms, cv-nums
+M    ?= 5                    # for cv-syms, cv-nums
+N    ?= 5                    # for cv-syms, cv-nums
+SEED ?= 1                    # for cv-syms, cv-nums
+LU   ?= $(HOME)/gits/moot/optimize/misc # for ~/tmp/ltree_%.txt
 
 define XVAL_AWK
 NR==1 { header=$$0; next }
@@ -125,11 +126,11 @@ END {
 endef
 export XVAL_AWK
 
-# cross-validate: c=classification (ctree), r=regression (rtree).
+# cross-validate via ltree.lua: syms=classification, nums=regression.
 # Shuffles DATA, splits into N folds, repeats M times in parallel.
 # Defaults: DATA=auto.csv M=20 N=5 SEED=1
-# Example: make cv-c DATA=mydata.csv M=10 N=5
-cv-c cv-r: cv-%: $(DATA) ## MxN cv: c=class r=regress
+# Example: make cv-syms DATA=mydata.csv M=10 N=5
+cv-syms cv-nums: cv-%: $(DATA) ## MxN cv: syms=class nums=regress
 	@D=$$(mktemp -d /tmp/xv.XXXXXX); trap "rm -rf $$D" EXIT; \
 	 for r in $$(seq 1 $(M)); do \
 	   awk -v seed=$$(($(SEED)+r)) -v n=$(N) -v rep=$$r \
@@ -138,7 +139,12 @@ cv-c cv-r: cv-%: $(DATA) ## MxN cv: c=class r=regress
 	 NCPU=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu); \
 	 ls $$D/*_train.csv | sed 's/_train.csv$$//' | \
 	   xargs -P $$NCPU -I% \
-	     lua $*tree.lua -t %_train.csv -T %_test.csv --run
+	     lua ltree.lua -m $* -t %_train.csv -T %_test.csv --run
+
+$(HOME)/tmp/ltree_%.txt: $(strip $(LU))/%.csv ## cv-nums on LU/%.csv -> ~/tmp
+	@mkdir -p $(HOME)/tmp
+	@$(MAKE) -s cv-nums DATA=$< > $@ 2>&1
+	@echo "wrote $@"
 
 ~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps
 	$(call need,a2ps,pdf)
