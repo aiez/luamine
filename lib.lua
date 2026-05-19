@@ -88,7 +88,7 @@ function m.gt(n) --> fn
 -- decorate, sort by fn (asc by default; cmp=m.gt for desc)
 function m.keysort(t,fn,cmp,    d) --> t
   d = function(x) return {fn(x),x} end
-  return m.map(m.sort(m.map(t,d), (cmp or m.lt)(1)), m.nth(2)) end
+  return m.map(m.sort(m.map(t,d),(cmp or m.lt)(1)),m.nth(2)) end
 
 -- ## stats ----------------------------------------------------
 
@@ -179,9 +179,9 @@ function m.topTier(dict,cmp,eps,cliffs,ksconf,
     out[names[i]] = (m.summary(cand)) end
   return out end
 
--- ## stats (discrete) ------------------------------------------
+-- ## stats (discrete) ---------------------------------------
 m.abcdHfmt= "%5s %5s %5s %5s %5s %5s %5s %5s %5s %-8s %s"
-m.abcdRfmt= "%5d %5d %5d %5d %5.2f %5.2f %5.2f %5.2f %5d %-8s %s"
+m.abcdRfmt= "%5d %5d %5d %5d %5.0f %5.0f %5.0f %5.0f %5d %-8s %s"
 
 -- one-vs-rest "tn fn fp tp acc pred pf pd n file filename"
 -- per klass, from confusion-matrix t[want][got]=count
@@ -203,10 +203,10 @@ function m.abcd(t,filename,
         elseif got==klass                 then fp=fp+cnt
         else   tn=tn+cnt end end end
     n    = tn+fn+fp+tp
-    acc  = (tp+tn)/(n+1e-32)
-    pred = tp/(tp+fp+1e-32)
-    pf   = fp/(fp+tn+1e-32)
-    pd   = tp/(tp+fn+1e-32)
+    acc  = 100*(tp+tn)/(n+1e-32)
+    pred = 100*tp/(tp+fp+1e-32)
+    pf   = 100*fp/(fp+tn+1e-32)
+    pd   = 100*tp/(tp+fn+1e-32)
     print(m.abcdRfmt:format(
       tn,fn,fp,tp,acc,pred,pf,pd,n,klass,filename)) end end
 
@@ -229,9 +229,21 @@ function m.o(x,    u,kv) --> str
 function m.o2(s,x) --> x
   print(s.." =", m.o(x)); return x end
 
+-- varargs of {tag,got,want}; print each; return ok,fail-tag
+function m.chk(...) --> bool,str
+  for _,c in ipairs{...} do
+    m.o2(c[1], c[2])
+    if c[2] ~= c[3] then return false, c[1] end end
+  return true end
+
+-- expand leading ~ to $HOME
+function m.path(s) --> str
+  return (s:gsub("^~",os.getenv("HOME") or "~")) end
+
 -- iter csv rows; coerce cells via thing
 function m.csv(filename,    f) --> fn
-  f = io.open(filename)
+  filename = m.path(filename)
+  f = io.open(filename); assert(f, "cannot open: "..filename)
   return function(    s,u)
     s = f:read()
     if s then
@@ -249,12 +261,29 @@ function m.settings(s,    u) --> u
     u[k] = m.thing(v) end
   return u end
 
+-- run every eg with pcall; print failures; final summary
+function m.runAll(eg,the,    ks,fails) --> nil
+  ks,fails={},{}
+  m.o2("the", the); print()
+  for k in pairs(eg) do ks[1+#ks]=k end
+  for _,k in ipairs(m.sort(ks)) do
+    seed(the.seed); print("--",k)
+    local ok,flag,msg = pcall(eg[k])
+    if not ok then fails[1+#fails] = k..": ERR "..tostring(flag)
+    elseif flag==false then
+      fails[1+#fails] = k..": "..tostring(msg) end end
+  for _,f in ipairs(fails) do print("FAIL", f) end
+  print(#fails==0 and "all pass" or (#fails.." failed")) end
+
 -- parse argv: -k val updates the, --name runs eg; rogue-check
-function m.main(the,eg,b4,    a,n,txt,hit) --> nil
+function m.main(the,eg,b4,help,    a,n,txt,hit) --> nil
   n, a = 1, _G.arg
   while n <= #a do
     txt = a[n]
-    if eg[txt] then eg[txt](); n=n+1
+    if     txt=="-h" or txt=="--help" then print(help); return
+    elseif txt=="--all" then m.runAll(eg,the); n=n+1
+    elseif txt=="--the" then m.o2("the",the); n=n+1
+    elseif eg[txt] then eg[txt](); n=n+1
     elseif txt:sub(1,1)=="-" then
       hit=false
       for k in pairs(the) do
@@ -266,58 +295,63 @@ function m.main(the,eg,b4,    a,n,txt,hit) --> nil
   for k in pairs(_G) do
     if not b4[k] then print("rogue?",k) end end end
 
+-- script tail: fill `the` from help; seed; dispatch if main
+function m.boot(the,help,eg,b4,name) --> nil
+  for k,v in pairs(m.settings(help)) do the[k]=v end
+  seed(the.seed)
+  if (arg[0] or ""):find(name.."%.lua$") then
+    m.main(the,eg,b4,help) end end
+
 -- ## eg -------------------------------------------------------
 local eg = {}
 
-eg["--the"] = function() m.o2("the", the) end
-
-eg["--sort"] = function(    t)
-  t = m.sort({3,1,2})
-  assert(m.o2("asc", t)[1] == 1, "sort asc")
-  t = m.sort({1,2,3}, function(a,b) return a>b end)
-  assert(m.o2("desc", t)[1] == 3, "sort desc") end
+eg["--sort"] = function(    a,d)
+  a = m.sort({3,1,2})
+  d = m.sort({1,2,3}, function(x,y) return x>y end)
+  return m.chk({"asc",  a[1], 1},
+               {"desc", d[1], 3}) end
 
 eg["--welford"] = function(    n,mu,m2)
   n,mu,m2 = 0,0,0
   for _,v in ipairs{1,2,3,4,5} do
     n,mu,m2 = m.welford(v,n,mu,m2) end
-  m.o2("welford", {n=n, mu=mu, m2=m2})
-  assert(n==5 and mu==3, "n,mu")
-  assert(abs(m.sd(n,m2) - 1.5811) < 1E-3, "sd") end
+  return m.chk({"n", n, 5}, {"mu", mu, 3},
+               {"sd", abs(m.sd(n,m2)-1.5811)<1E-3, true}) end
 
 eg["--mode"] = function()
-  assert(m.o2("mode", m.mode{a=1,b=5,c=2}) == "b", "max") end
+  return m.chk({"mode", m.mode{a=1,b=5,c=2}, "b"}) end
 
 eg["--sd"] = function()
-  assert(m.o2("sd(1,99)", m.sd(1,99)) == 0, "n<2 → 0")
-  assert(abs(m.sd(5,10) - (10/4)^.5) < 1E-9, "sd") end
+  return m.chk(
+    {"n<2", m.sd(1,99), 0},
+    {"sd",  abs(m.sd(5,10)-(10/4)^.5)<1E-9, true}) end
 
-eg["--ent"] = function(    e)
-  e = m.o2("uniform", m.ent{a=1,b=1,c=1,d=1})
-  assert(abs(e - 2) < 1E-9, "uniform 4 → 2 bits")
-  assert(m.ent{a=1}==0, "single class → 0") end
+eg["--ent"] = function()
+  return m.chk(
+    {"uniform4=2bits", abs(m.ent{a=1,b=1,c=1,d=1}-2)<1E-9, true},
+    {"single=0", m.ent{a=1}, 0}) end
 
 eg["--bisect"] = function(    t)
   t = {1,2,2,3,5,8}
-  assert(m.o2("rank 2", m.bisect(t,2)) == 3, "≤2 count")
-  assert(m.bisect(t,0)==0, "below min")
-  assert(m.bisect(t,99)==#t, "above max") end
+  return m.chk({"rank 2", m.bisect(t,2), 3},
+               {"below",  m.bisect(t,0),  0},
+               {"above",  m.bisect(t,99), #t}) end
 
-eg["--cliffs"] = function(    d)
-  d = m.cliffsDelta({1,2,3,4,5},{1,2,3,4,5})
-  assert(m.o2("self", d) == 0, "self → 0")
-  assert(m.cliffsDelta({1,2,3},{10,11,12}) == 1, "disjoint → 1") end
+eg["--cliffs"] = function()
+  return m.chk(
+    {"self",     m.cliffsDelta({1,2,3,4,5},{1,2,3,4,5}), 0},
+    {"disjoint", m.cliffsDelta({1,2,3},{10,11,12}),      1}) end
 
-eg["--ks"] = function(    d)
-  d = m.ks({1,2,3,4,5},{1,2,3,4,5})
-  assert(m.o2("self", d) == 0, "self → 0")
-  assert(m.ks({1,2,3},{10,11,12}) == 1, "disjoint → 1") end
+eg["--ks"] = function()
+  return m.chk(
+    {"self",     m.ks({1,2,3,4,5},{1,2,3,4,5}), 0},
+    {"disjoint", m.ks({1,2,3},{10,11,12}),      1}) end
 
-eg["--pooledSd"] = function(    s)
-  s = m.pooledSd({1,2,3,4,5},{1,2,3,4,5})
-  assert(abs(m.o2("equal", s) - 1.5811) < 1E-3,
-         "pooled of equal samples == sd")
-  assert(m.pooledSd({1,1,1},{9,9,9}) == 0, "zero spread → 0") end
+eg["--pooledSd"] = function()
+  return m.chk(
+    {"equal~sd", abs(m.pooledSd({1,2,3,4,5},{1,2,3,4,5})
+                     - 1.5811) < 1E-3, true},
+    {"zero", m.pooledSd({1,1,1},{9,9,9}), 0}) end
 
 eg["--same"] = function(    a,b,c,mk,th)
   mk = function(    u) u={}
@@ -325,44 +359,46 @@ eg["--same"] = function(    a,b,c,mk,th)
   a,b = mk(),mk()
   c = {}; for i=1,50 do c[i]=rand()+5 end
   th = the.eps * m.pooledSd(a,b)
-  assert(m.o2("a~b", m.same(a,b,th,the.cliffs,the.ksconf))
-                     == true, "same dist")
-  th = the.eps * m.pooledSd(a,c)
-  assert(m.same(a,c,th,the.cliffs,the.ksconf)
-         == false, "shifted dist")
-  assert(m.same(a,b) == true, "defaults work") end
+  return m.chk(
+    {"a~b", m.same(a,b,th,the.cliffs,the.ksconf), true},
+    {"a~c", m.same(a,c,the.eps*m.pooledSd(a,c),
+                   the.cliffs,the.ksconf), false},
+    {"defaults", m.same(a,b), true}) end
 
-eg["--topTier"] = function(    dict,out,mk)
+eg["--topTier"] = function(    dict,mn,mx,mk)
   mk = function(off,    u) u={}
     for _=1,50 do u[1+#u]=rand()+off end; return u end
   dict = {a=mk(0), b=mk(0), c=mk(5)}
-  out = m.topTier(dict, nil, the.eps, the.cliffs, the.ksconf)
-  m.o2("min", out)
-  assert(out.a and out.b, "min: a,b in top tier")
-  assert(out.c == nil,   "min: c (high) drops")
-  out = m.topTier(dict, m.gt, the.eps, the.cliffs, the.ksconf)
-  m.o2("max", out)
-  assert(out.c, "max: c (high) in top tier")
-  assert(out.a == nil and out.b == nil, "max: a,b drop") end
+  mn = m.topTier(dict, nil, the.eps, the.cliffs, the.ksconf)
+  mx = m.topTier(dict, m.gt, the.eps, the.cliffs, the.ksconf)
+  return m.chk(
+    {"min has a", mn.a~=nil, true},
+    {"min has b", mn.b~=nil, true},
+    {"min no c",  mn.c, nil},
+    {"max has c", mx.c~=nil, true},
+    {"max no a",  mx.a, nil},
+    {"max no b",  mx.b, nil}) end
 
 eg["--abcd"] = function(    t)
   t = {yes={yes=50, no=5}, no={yes=3, no=40}}
-  m.abcd(t, "data.csv") end
+  m.abcd(t, "data.csv"); return true end
 
 eg["--thing"] = function()
-  assert(m.o2("42", m.thing"42") == 42, "int")
-  assert(m.thing"true"  == true,  "true")
-  assert(m.thing"false" == false, "false")
-  assert(m.thing"1.5"   == 1.5,   "float")
-  assert(m.thing"hi"    == "hi",  "str")
-  assert(m.thing""      == "",    "empty") end
+  return m.chk(
+    {"int",   m.thing"42",    42},
+    {"true",  m.thing"true",  true},
+    {"false", m.thing"false", false},
+    {"float", m.thing"1.5",   1.5},
+    {"str",   m.thing"hi",    "hi"},
+    {"empty", m.thing"",      ""}) end
 
 eg["--o"] = function()
-  assert(m.o2("dict", m.o{a=1,b=2}) == "{a=1, b=2}", "sorted")
-  assert(m.o(1)         == 1,           "int")
-  assert(m.o(1.5)       == "1.50",      "float")
-  assert(m.o"hi"        == "hi",        "str")
-  assert(m.o{1,2,3}     == "{1, 2, 3}", "list") end
+  return m.chk(
+    {"dict",  m.o{a=1,b=2}, "{a=1, b=2}"},
+    {"int",   m.o(1),       1},
+    {"float", m.o(1.5),     "1.50"},
+    {"str",   m.o"hi",      "hi"},
+    {"list",  m.o{1,2,3},   "{1, 2, 3}"}) end
 
 eg["--csv"] = function(    tmp,f,rows)
   tmp = os.tmpname()
@@ -370,28 +406,21 @@ eg["--csv"] = function(    tmp,f,rows)
   rows = {}
   for r in m.csv(tmp) do rows[1+#rows]=r end
   os.remove(tmp)
-  m.o2("rows", rows)
-  assert(#rows==2, "2 rows")
-  assert(rows[1][1]=="a" and rows[1][3]=="c", "header")
-  assert(rows[2][1]==1 and rows[2][3]==3, "coerced") end
+  return m.chk(
+    {"#rows",  #rows,         2},
+    {"head a", rows[1][1],   "a"},
+    {"head c", rows[1][3],   "c"},
+    {"row 1",  rows[2][1],    1},
+    {"row 3",  rows[2][3],    3}) end
 
 eg["--gauss"] = function(    n,mu,m2,v)
   n,mu,m2 = 0,0,0
   for _=1,1000 do
     v = 2*(rand()+rand()+rand()) - 3
     n,mu,m2 = m.welford(v,n,mu,m2) end
-  m.o2("gauss", {mu=mu, sd=m.sd(n,m2)})
-  assert(abs(mu) < 0.1, "mu ~ 0")
-  assert(abs(m.sd(n,m2) - 1) < 0.1, "sd ~ 1") end
+  return m.chk(
+    {"mu~0", abs(mu) < 0.1,             true},
+    {"sd~1", abs(m.sd(n,m2) - 1) < 0.1, true}) end
 
-eg["--all"] = function(    ks)
-  ks={}; for k in pairs(eg) do
-    if k~="--all" then ks[1+#ks]=k end end
-  for _,k in ipairs(m.sort(ks)) do
-    seed(the.seed); print("--",k); eg[k]() end
-  print("all pass") end
-
-the = m.settings(help)
-seed(the.seed)
-if (arg[0] or ""):find"lib%.lua$" then m.main(the,eg,b4) end
+m.boot(the,help,eg,b4,"lib")
 return m
