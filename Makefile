@@ -8,6 +8,9 @@ help: ## show help
 	         printf "\nUsage:\n  make \033[36m<target>\033[0m [VAR=val ...]\n\ntargets:\n"} \
 	       /^[~a-zA-Z0-9_%\.\/ -]+:.*?##/ { \
 	         printf("  \033[36m%-20s\033[0m %s\n", $$1, $$2) | "sort" }' $(MAKEFILE_LIST)
+	@printf "\ndefaults:\n"
+	@gawk 'match($$0, /^([A-Za-z][A-Za-z0-9]*)[ \t]*\?=[ \t]*([^#]*[^# \t])[ \t]*#[ \t]*(.+)/, a) { \
+	         printf("  \033[36m%-8s\033[0m = %-30s %s\n", a[1], a[2], a[3]) | "sort" }' $(MAKEFILE_LIST)
 
 push: ## prompt msg, commit -am, push
 	@read -p "Reason? " msg; git commit -am "$$msg"; git push; git status
@@ -35,13 +38,13 @@ export BASHRC
 sh: ## launch tuned bash — no rc file
 	@bash --rcfile <(echo "$$BASHRC") -i
 
-Font   ?= 5
-Cols   ?= 3
-Orient ?= landscape ###
+Font   ?= 5         # for ~/tmp/%.pdf
+Cols   ?= 3         # for ~/tmp/%.pdf
+Orient ?= landscape # for ~/tmp/%.pdf
 
-Ignore ?= 211 212 213 311 312 421 422 431 432 611 612 613 614 631
+Ignore ?= 211 212 213 311 312 421 422 431 432 611 612 613 614 631 # for check
 
-check: ## luacheck all .lua files (var: Ignore)
+check: ## luacheck all .lua files
 	$(call need,luacheck,check)
 	@luacheck --ignore $(Ignore) -- *.lua
 
@@ -71,8 +74,8 @@ syntax on | filetype plugin indent on
 endef
 export VIMRC
 
-F ?= $(firstword $(wildcard *.lua))
-vi: ## launch tuned nvim — var: F
+F ?= $(firstword $(wildcard *.lua)) # for vi
+vi: ## launch tuned nvim
 	$(call need,nvim,vi)
 	@nvim --clean -c "$$VIMRC" $F
 
@@ -97,10 +100,10 @@ end style
 endef
 export LUASSH
 
-DATA ?= auto.csv
-M    ?= 20
-N    ?= 5
-SEED ?= 1
+DATA ?= auto.csv # for cv-c, cv-r
+M    ?= 20       # for cv-c, cv-r
+N    ?= 5        # for cv-c, cv-r
+SEED ?= 1        # for cv-c, cv-r
 
 define XVAL_AWK
 NR==1 { header=$$0; next }
@@ -122,7 +125,11 @@ END {
 endef
 export XVAL_AWK
 
-cv-c cv-r: cv-%: $(DATA) ## cross-val % = c|r; vars: DATA M N SEED
+# cross-validate: c=classification (ctree), r=regression (rtree).
+# Shuffles DATA, splits into N folds, repeats M times in parallel.
+# Defaults: DATA=auto.csv M=20 N=5 SEED=1
+# Example: make cv-c DATA=mydata.csv M=10 N=5
+cv-c cv-r: cv-%: $(DATA) ## MxN cv: c=class r=regress
 	@D=$$(mktemp -d /tmp/xv.XXXXXX); trap "rm -rf $$D" EXIT; \
 	 for r in $$(seq 1 $(M)); do \
 	   awk -v seed=$$(($(SEED)+r)) -v n=$(N) -v rep=$$r \
@@ -133,7 +140,7 @@ cv-c cv-r: cv-%: $(DATA) ## cross-val % = c|r; vars: DATA M N SEED
 	   xargs -P $$NCPU -I% \
 	     lua $*tree.lua -t %_train.csv -T %_test.csv --run
 
-~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps (vars: Font Cols Orient)
+~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps
 	$(call need,a2ps,pdf)
 	$(call need,ps2pdf,pdf)
 	@mkdir -p ~/tmp
