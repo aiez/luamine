@@ -20,7 +20,7 @@ NAME
       --all         run all egs
       --Sym         symbolic col
       --Num         numeric col
-      --head        parse header → cols {all,x,y}
+      --head        parse header -> cols {all,x,y}
       --cells       load row into cols
       --distx       Minkowski dist over x cols
       --cut         Sym/Num candidate split values
@@ -31,7 +31,7 @@ NAME
       --vote        Klass-summary of rows
       --near        rows sorted by dist to query (k-NN)
       --disty       distance to ideal over y goals
-      --read        load csv → cols,rows
+      --read        load csv -> cols,rows
       --body        iter csv rows (skip header)
       --cols2tree   train tree on (cols,rows)
       --leafStats   Num of leaf sizes
@@ -110,7 +110,7 @@ function Num.cut(i,rows,bins) --> tbl
 
 -- ## Data -----------------------------------------------------
 
--- parse header names → {all,x,y,klass}. Caps=Num else Sym.
+-- parse header names -> {all,x,y,klass}. Caps=Num else Sym.
 -- Suffix: X=skip, -=goal min, +=goal max, !=klass.
 function m.head(names,    col,all,x,y,klass) --> tbl
   all,x,y = {},{},{}
@@ -222,7 +222,7 @@ function m.body(file,    iter) --> fn
   iter = l.csv(file); iter()
   return iter end
 
--- load csv → (cols, rows); cols built from header
+-- load csv -> (cols, rows); cols built from header
 function m.read(file,    cols,rows,iter,h) --> cols,rows
   iter = l.csv(file); h = iter(); cols = m.head(h); rows = {}
   for r in iter do rows[1+#rows] = m.cells(cols,r) end
@@ -230,7 +230,7 @@ function m.read(file,    cols,rows,iter,h) --> cols,rows
 
 -- ## App ------------------------------------------------------
 
--- build tree on (cols,rows); target(cols,the) → y_fn
+-- build tree on (cols,rows); target(cols,the) -> y_fn
 -- returns: root, y
 function m.cols2tree(the,cols,rows,target,Klass,    y,root)
   y    = target(cols, the)

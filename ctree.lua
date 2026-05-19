@@ -25,20 +25,18 @@ NAME
 local l    = require"lib"
 local lull = require"lull"
 
-function m.run(the,    cols,rows,root,y,ls,t,g,w) --> nil
+function m.run(the,    cols,rows,root,y,ls,cf) --> nil
   cols,rows = lull.read(the.train)
   root,y = lull.cols2tree(the, cols, rows,
     function(c) return function(r) return r[c.klass.at] end end,
     lull.Sym.new)
   ls = lull.leafStats(root)
   print(("# leaves=%d  leafMu=%.1f"):format(ls.n, ls:mid()))
-  t = {}
+  cf = l.Confuse.new(the.Test)
   for r in lull.body(the.Test) do
-    w = y(r)
-    g = lull.vote(lull.relevant(root,r), y, lull.Sym.new)
-    t[w]    = t[w] or {}
-    t[w][g] = (t[w][g] or 0) + 1 end
-  l.abcd(t, the.Test) end
+    cf:add(y(r),
+      lull.vote(lull.relevant(root,r), y, lull.Sym.new)) end
+  cf:show() end
 
 -- ## eg -------------------------------------------------------
 local eg = {}

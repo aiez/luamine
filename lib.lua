@@ -11,7 +11,7 @@ NAME
 
   OPTIONS
       -c  cliffs=0.195  Cliff's delta threshold
-      -e  eps=0.35      Cohen's threshold (× sd)
+      -e  eps=0.35      Cohen's threshold (x sd)
       -k  ksconf=1.36   KS test threshold
       -s  seed=1        RNG seed
 
@@ -29,8 +29,8 @@ NAME
       --pooledSd    pooled sd of two samples
       --same        eps+cliffs+ks combo
       --topTier     dict best-tier by mu
-      --abcd        print confusion-matrix line
-      --thing       str→bool/num/str
+      --confuse     Confuse class: add+show
+      --thing       str->bool/num/str
       --o           pretty-print
       --csv         stream csv rows
       --gauss       1k sum-of-3 rand
@@ -53,19 +53,18 @@ function m.sort(t,fn) --> t
 function m.push(t,x) --> x
   t[1+#t]=x; return x end
 
--- map fn over list → new list
+-- map fn over list -> new list
 function m.map(t,fn,    u) --> u
   u={}; for _,v in ipairs(t) do u[1+#u]=fn(v) end; return u end
 
--- key+val map over dict → new list
+-- key+val map over dict -> new list
 function m.kap(t,fn,    u) --> u
   u={}; for k,v in pairs(t) do u[1+#u]=fn(k,v) end; return u end
 
--- col values at index `at`, skipping "?" → new list
-function m.values(rows,at,    u) --> u
-  u={}; for _,r in pairs(rows) do
-          if r[at]~="?" then u[1+#u]=r[at] end end
-  return u end
+-- col values at index `at`, skipping "?" -> new list
+function m.values(rows,at) --> u
+  return m.kap(rows, function(_,r)
+    if r[at]~="?" then return r[at] end end) end
 
 -- n-1 quantile slice boundaries (caller must pre-sort)
 function m.slices(t,n,    u,step) --> u
@@ -97,14 +96,20 @@ function m.welford(v,n,mu,m2,w,    d) --> n,mu,m2
   w = w or 1
   n=n+w; d=v-mu; mu=mu+w*d/n; return n,mu, m2+w*d*(v-mu) end
 
--- highest-count key in dict
-function m.mode(t,    out,N) --> out
-  N=-1; for k,n in pairs(t) do if n>N then out,N=k,n end end
-  return out end
+-- mu,sd of xs via welford
+function m.welfords(xs,    n,mu,m2) --> mu,sd
+  n,mu,m2=0,0,0
+  for _,v in ipairs(xs) do n,mu,m2=m.welford(v,n,mu,m2) end
+  return mu, m.sd(n,m2) end
 
 -- stdev from welford state
 function m.sd(n,m2) --> qty
   return n<2 and 0 or (m2/(n-1))^0.5 end
+
+-- highest-count key in dict
+function m.mode(t,    out,N) --> out
+  N=-1; for k,n in pairs(t) do if n>N then out,N=k,n end end
+  return out end
 
 -- shannon entropy in bits
 function m.ent(t,    e,N) --> qty
@@ -121,16 +126,10 @@ function m.bisect(t,x,strict,    lo,hi,mid,go) --> qty
     if go then lo=mid+1 else hi=mid-1 end end
   return lo-1 end
 
--- mu,sd of xs via welford
-function m.summary(xs,    n,mu,m2) --> mu,sd
-  n,mu,m2=0,0,0
-  for _,v in ipairs(xs) do n,mu,m2=m.welford(v,n,mu,m2) end
-  return mu, m.sd(n,m2) end
-
 -- pooled sd of two raw samples
 function m.pooledSd(xs,ys,    nx,sx,ny,sy) --> qty
-  nx,sx = #xs, (select(2, m.summary(xs)))
-  ny,sy = #ys, (select(2, m.summary(ys)))
+  nx,sx = #xs, (select(2, m.welfords(xs)))
+  ny,sy = #ys, (select(2, m.welfords(ys)))
   return (((nx-1)*sx*sx + (ny-1)*sy*sy)/(nx+ny-2))^0.5 end
 
 -- Cliff's delta effect size; ys must be pre-sorted
@@ -168,47 +167,64 @@ function m.topTier(dict,cmp,eps,cliffs,ksconf,
                    out,names,best,cand,th) --> tbl
   out={}
   names = m.keysort(m.kap(dict,function(k,_) return k end),
-                    function(k) return (m.summary(dict[k])) end,
+                    function(k) return (m.welfords(dict[k])) end,
                     cmp)
   best = dict[names[1]]
-  out[names[1]] = (m.summary(best))
+  out[names[1]] = (m.welfords(best))
   for i=2,#names do
     cand = dict[names[i]]
     th = (eps or 0) * m.pooledSd(best, cand)
     if not m.same(best, cand, th, cliffs, ksconf) then break end
-    out[names[i]] = (m.summary(cand)) end
+    out[names[i]] = (m.welfords(cand)) end
   return out end
 
--- ## stats (discrete) ---------------------------------------
-m.abcdHfmt= "%5s %5s %5s %5s %5s %5s %5s %5s %5s %-8s %s"
-m.abcdRfmt= "%5d %5d %5d %5d %5.0f %5.0f %5.0f %5.0f %5d %-8s %s"
+-- ## Confuse -------------------------------------------------
 
--- one-vs-rest "tn fn fp tp acc pred pf pd n file filename"
--- per klass, from confusion-matrix t[want][got]=count
-function m.abcd(t,filename,
-                klasses,tn,fn,fp,tp,n,acc,pred,pf,pd) --> nil
-  print(m.abcdHfmt:format("tn","fn","fp","tp",
-                          "acc","pred","pf","pd",
-                          "n","file","filename"))
-  klasses = {}
-  for want,gots in pairs(t) do
-    klasses[want]=true
-    for got in pairs(gots) do klasses[got]=true end end
-  for klass in pairs(klasses) do
+-- confusion matrix builder; tracks t[want][got]=count, klass set
+local Confuse = {}
+m.Confuse = Confuse
+
+function Confuse.new(file) --> confuse
+  return m.new(Confuse,
+    {t={}, klasses={}, file=file or ""}) end
+
+-- bump count for (want,got); auto-init nested table + klass set
+function Confuse.add(i,want,got) --> nil
+  i.t[want]       = i.t[want] or {}
+  i.t[want][got]  = (i.t[want][got] or 0) + 1
+  i.klasses[want] = true
+  i.klasses[got]  = true end
+
+-- per-klass stats list {klass,tn,fn,fp,tp,n,acc,pred,pf,pd,file}
+function Confuse.scores(i,    out,tn,fn,fp,tp,n) --> tbl
+  out = {}
+  for klass in pairs(i.klasses) do
     tn,fn,fp,tp = 0,0,0,0
-    for want,gots in pairs(t) do
+    for want,gots in pairs(i.t) do
       for got,cnt in pairs(gots) do
         if     want==klass and got==klass then tp=tp+cnt
         elseif want==klass                then fn=fn+cnt
         elseif got==klass                 then fp=fp+cnt
         else   tn=tn+cnt end end end
-    n    = tn+fn+fp+tp
-    acc  = 100*(tp+tn)/(n+1e-32)
-    pred = 100*tp/(tp+fp+1e-32)
-    pf   = 100*fp/(fp+tn+1e-32)
-    pd   = 100*tp/(tp+fn+1e-32)
-    print(m.abcdRfmt:format(
-      tn,fn,fp,tp,acc,pred,pf,pd,n,klass,filename)) end end
+    n = tn+fn+fp+tp
+    out[1+#out] = {klass=klass, tn=tn, fn=fn, fp=fp, tp=tp,
+      n=n, file=i.file,
+      acc =100*(tp+tn)/(n+1e-32),
+      pred=100*tp/(tp+fp+1e-32),
+      pf  =100*fp/(fp+tn+1e-32),
+      pd  =100*tp/(tp+fn+1e-32)} end
+  return out end
+
+-- print confusion stats as formatted table
+function Confuse.show(i,    hdr,row) --> nil
+  hdr = "%5s %5s %5s %5s %5s %5s %5s %5s %5s %-8s %s"
+  row = "%5d %5d %5d %5d %5.0f %5.0f %5.0f %5.0f %5d %-8s %s"
+  print(hdr:format("tn","fn","fp","tp",
+                   "acc","pred","pf","pd",
+                   "n","file","filename"))
+  for _,r in ipairs(i:scores()) do
+    print(row:format(r.tn, r.fn, r.fp, r.tp,
+      r.acc, r.pred, r.pf, r.pd, r.n, r.klass, r.file)) end end
 
 -- ## io -------------------------------------------------------
 
@@ -240,6 +256,10 @@ function m.chk(...) --> bool,str
 function m.path(s) --> str
   return (s:gsub("^~",os.getenv("HOME") or "~")) end
 
+-- strip leading/trailing whitespace
+function m.trim(s) --> str
+  return s:match"^%s*(.-)%s*$" end
+
 -- iter csv rows; coerce cells via thing
 function m.csv(filename,    f) --> fn
   filename = m.path(filename)
@@ -248,7 +268,7 @@ function m.csv(filename,    f) --> fn
     s = f:read()
     if s then
       u={}; for x in s:gmatch"[^,]+" do
-              u[1+#u] = m.thing(x:match"^%s*(.-)%s*$") end
+              u[1+#u] = m.thing(m.trim(x)) end
       return u
     else f:close() end end end
 
@@ -261,29 +281,38 @@ function m.settings(s,    u) --> u
     u[k] = m.thing(v) end
   return u end
 
--- run every eg with pcall; print failures; final summary
-function m.runAll(eg,the,    ks,fails) --> nil
+-- run one eg with seed reset + pcall; return err-msg or nil
+function m.run1(eg,the,    ok,flag,msg) --> str|nil
+  seed(the.seed)
+  ok, flag, msg = pcall(eg)
+  if not ok       then return "ERR "..tostring(flag) end
+  if flag==false  then return tostring(msg) end
+  return nil end
+
+-- run every eg; print "--name" header + failures + summary
+function m.runAll(eg,the,    ks,fails,err) --> nil
   ks,fails={},{}
-  m.o2("the", the); print()
+  m.o2("the", the); m.o2("date", os.date()); print()
   for k in pairs(eg) do ks[1+#ks]=k end
   for _,k in ipairs(m.sort(ks)) do
-    seed(the.seed); print("--",k)
-    local ok,flag,msg = pcall(eg[k])
-    if not ok then fails[1+#fails] = k..": ERR "..tostring(flag)
-    elseif flag==false then
-      fails[1+#fails] = k..": "..tostring(msg) end end
+    print("--",k)
+    err = m.run1(eg[k], the)
+    if err then fails[1+#fails] = k..": "..err end end
   for _,f in ipairs(fails) do print("FAIL", f) end
   print(#fails==0 and "all pass" or (#fails.." failed")) end
 
 -- parse argv: -k val updates the, --name runs eg; rogue-check
-function m.main(the,eg,b4,help,    a,n,txt,hit) --> nil
+function m.main(the,eg,b4,help,    a,n,txt,hit,err) --> nil
   n, a = 1, _G.arg
   while n <= #a do
     txt = a[n]
     if     txt=="-h" or txt=="--help" then print(help); return
     elseif txt=="--all" then m.runAll(eg,the); n=n+1
     elseif txt=="--the" then m.o2("the",the); n=n+1
-    elseif eg[txt] then eg[txt](); n=n+1
+    elseif eg[txt] then
+      err = m.run1(eg[txt], the)
+      if err then print("FAIL "..txt..": "..err) end
+      n=n+1
     elseif txt:sub(1,1)=="-" then
       hit=false
       for k in pairs(the) do
@@ -379,9 +408,13 @@ eg["--topTier"] = function(    dict,mn,mx,mk)
     {"max no a",  mx.a, nil},
     {"max no b",  mx.b, nil}) end
 
-eg["--abcd"] = function(    t)
-  t = {yes={yes=50, no=5}, no={yes=3, no=40}}
-  m.abcd(t, "data.csv"); return true end
+eg["--confuse"] = function(    cf)
+  cf = m.Confuse.new("data.csv")
+  for _=1,50 do cf:add("yes","yes") end
+  for _=1, 5 do cf:add("yes","no")  end
+  for _=1, 3 do cf:add("no","yes")  end
+  for _=1,40 do cf:add("no","no")   end
+  cf:show(); return true end
 
 eg["--thing"] = function()
   return m.chk(

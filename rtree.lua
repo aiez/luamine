@@ -38,7 +38,7 @@ function m.run(the,    cols,rows,root,y,ls,errs,mu,sd) --> nil
   errs = {}
   for r in lull.body(the.Test) do errs[1+#errs] = abs(y(r) -
     y(lull.near(cols,r,lull.relevant(root,r),the.p)[1])) end
-  mu,sd = l.summary(errs)
+  mu,sd = l.welfords(errs)
   print(("disty-err\tmu=%.3f\tsd=%.3f\tn=%d\tfile=%s"):format(
         mu, sd, #errs, the.Test)) end
 
