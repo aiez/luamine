@@ -19,3 +19,11 @@ https://opensource.org/licenses/MIT -->
 - [rtree.lua](#file-rtree-lua) — regression tree (train/test cv app)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
+- [precious.md](#file-precious-md) — primitives under all apps (design doc)
+
+### Stubs (planned apps, headers only, bodies TBD)
+- [lnn.lua](#file-lnn-lua) — k-nearest-neighbors (classify/regress)
+- [lmeans.lua](#file-lmeans-lua) — kmeans cluster (kmeans++ seed)
+- [layes.lua](#file-layes-lua) — naive bayes classify
+- [lample.lua](#file-lample-lua) — sample/synth (smote/diverse/centralize/random)
+- [lnomaly.lua](#file-lnomaly-lua) — anomaly / outlier detection
