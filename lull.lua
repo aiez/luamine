@@ -26,8 +26,12 @@ NAME
       --cut         Sym/Num candidate split values
       --divides     split rows by (col,v)
       --cuts        best (col,v) by weighted spread of y
-      --tree        fastmap bi-cluster
+      --tree        supervised greedy bi-tree on y
       --relevant    descend tree to leaf
+      --walk        visit each leaf
+      --vote        Klass-summary of rows
+      --nn          nearest neighbor (k=1)
+      --read        load csv → cols,rows
       --show        print tree as if/else rules
 ]]
 local floor,exp,abs = math.floor, math.exp, math.abs
@@ -39,6 +43,8 @@ local l = require"lib"
 
 -- ctor for Sym col
 local Sym = {}
+m.Sym = Sym
+
 function Sym.new(s,at) --> sym
   return l.new(Sym, {at=at or 0, txt=s or "", has={}}) end
 
@@ -63,12 +69,13 @@ function Sym.cut(i,rows,    u) --> u
   u={}; for _,v in pairs(l.values(rows,i.at)) do u[v]=v end
   return l.kap(u, function(k) return k end) end
 
-m.Sym = Sym
 
 -- ## Num ------------------------------------------------------
 
 -- ctor for Num col (goal: + max, - min)
 local Num = {}
+m.Num = Num
+
 function Num.new(s,at) --> num
   return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
                      goal=(s or ""):find"-$" and 0 or 1}) end
@@ -99,8 +106,6 @@ function Num.bin(i,v,bins) --> v|qty
 -- cut points = quantile boundaries (sorts values first)
 function Num.cut(i,rows,bins) --> tbl
   return l.slices(l.sort(l.values(rows,i.at)), bins) end
-
-m.Num = Num
 
 -- ## Data -----------------------------------------------------
 
@@ -137,26 +142,28 @@ function m.dist(cols,r1,r2,p,    d,n,v1,v2) --> qty
 
 -- ## Splits ---------------------------------------------------
 
--- partition rows by (col,v); → left,right,sums,ops,v
-function m.divides(col,v,rows,y,    --> ls,rs,lsum,rsum,op1,op2,v
+-- partition rows by (col,v); summary ctor Sumr (default Sym.new)
+function m.divides(col,v,rows,y,Sumr,    --> ls,rs,lsum,rsum,op1,op2,v
                    ls,rs,lsum,rsum,x,match)
+  Sumr  = Sumr or Sym.new
   match = col.mu and function(x) return x <= v end
                   or function(x) return x == v end
-  ls,rs,lsum,rsum = {},{},Sym.new(),Sym.new()
+  ls,rs,lsum,rsum = {},{},Sumr(),Sumr()
   for _,r in ipairs(rows) do x=r[col.at]
     if x~="?" then
       if match(x) then ls[1+#ls]=r; lsum:add(y(r))
       else             rs[1+#rs]=r; rsum:add(y(r)) end end end
   return ls,rs,lsum,rsum,
-         col.mu and "<=" or "==", col.mu and ">" or "~=", v end
+         col.mu and "<=" or "==",
+         col.mu and ">"  or "~=", v end
 
--- best (col,v) by weighted spread of y; bins for Num cuts
-function m.cuts(cols,rows,y,bins,    --> best
+-- best (col,v) by weighted spread of y; Sumr = Sym (class) or Num (regress)
+function m.cuts(cols,rows,y,bins,Sumr,    --> best
                 best,score,ls,rs,lsum,rsum,op1,op2,s,nl,nr)
   best,score = nil, math.huge
   for _,c in pairs(cols.x) do
     for _,v in pairs(c.mu and c:cut(rows,bins) or c:cut(rows)) do
-      ls,rs,lsum,rsum,op1,op2 = m.divides(c,v,rows,y)
+      ls,rs,lsum,rsum,op1,op2 = m.divides(c,v,rows,y,Sumr)
       nl,nr = #ls,#rs
       if nl>0 and nr>0 then
         s = (nl*lsum:spread() + nr*rsum:spread()) / (nl+nr)
@@ -167,51 +174,55 @@ function m.cuts(cols,rows,y,bins,    --> best
 
 -- ## Tree -----------------------------------------------------
 
--- far row from r1 (90th percentile by dist)
-function m.far(cols,rows,r1,p,    d) --> row
-  d = function(r) return m.dist(cols,r1,r,p) end
-  return l.keysort(rows, d)[floor(#rows * 0.9)] end
-
--- two far poles + their distance
-function m.poles(cols,rows,p,    a,b) --> row,row,qty
-  a = m.far(cols, rows, rows[rand(#rows)], p)
-  b = m.far(cols, rows, a, p)
-  return a, b, m.dist(cols, a, b, p) end
-
--- project rows onto a-b axis; split at midpoint
-function m.half(cols,rows,a,b,c,p,    xs,ls,rs,mid) --> ls,rs
-  xs = l.keysort(rows, function(r,    da,db)
-        da, db = m.dist(cols,r,a,p), m.dist(cols,r,b,p)
-        return (da*da + c*c - db*db) / (2*c + 1E-32) end)
-  ls,rs = {},{}; mid = floor(#xs / 2)
-  for i,r in ipairs(xs) do
-    if i<=mid then ls[1+#ls]=r else rs[1+#rs]=r end end
-  return ls,rs end
-
--- fastmap bi-cluster; recurse until #rows < leaf
-function m.tree(cols,rows,leaf,p,bins,    --> tbl
-                a,b,c,ls,rs,east,y,best)
+-- supervised greedy bi-tree on y; recurse until #rows<leaf or no split
+function m.tree(cols,rows,leaf,bins,y,Sumr,    best,ls,rs) --> tbl
   if #rows >= leaf then
-    a,b,c = m.poles(cols,rows,p)
-    ls,rs = m.half(cols,rows,a,b,c,p)
-    if #ls < #rows and #rs < #rows then
-      east = {}; for _,r in ipairs(ls) do east[r]=true end
-      y    = function(r) return east[r] and "e" or "w" end
-      best = m.cuts(cols,rows,y,bins)
-      if best then
-        best.left  = m.tree(cols,ls,leaf,p,bins)
-        best.right = m.tree(cols,rs,leaf,p,bins)
+    best = m.cuts(cols,rows,y,bins,Sumr)
+    if best then
+      ls,rs = m.divides(best.col,best.v,rows,y,Sumr)
+      if #ls>=leaf and #rs>=leaf then
+        best.left  = m.tree(cols,ls,leaf,bins,y,Sumr)
+        best.right = m.tree(cols,rs,leaf,bins,y,Sumr)
         return best end end end
   return {rows=rows, leaf=true} end
 
 -- descend tree until leaf; return that leaf's rows
-function m.relevant(cols,node,row,    x,go) --> rows
+function m.relevant(node,row,    x,go) --> rows
   while not node.leaf do
     x = row[node.col.at]
     if x=="?" then return node.rows end
     go = node.col.mu and x <= node.v or x == node.v
     node = go and node.left or node.right end
   return node.rows end
+
+-- depth-first visit each leaf; call fn(leaf)
+function m.walk(node,fn) --> nil
+  if node.leaf then fn(node)
+  else m.walk(node.left,fn); m.walk(node.right,fn) end end
+
+-- Klass-summary of rows via klass(row); return Klass:mid()
+function m.vote(rows,klass,Klass,    k) --> v
+  k = Klass()
+  for _,r in ipairs(rows) do k:add(klass(r)) end
+  return k:mid() end
+
+-- k=1 nearest neighbor: row in rows closest to query by Minkowski p
+function m.nn(cols,query,rows,p,    best,dbest,d) --> row
+  dbest = math.huge
+  for _,r in ipairs(rows) do
+    d = m.dist(cols, query, r, p)
+    if d < dbest then dbest,best = d,r end end
+  return best end
+
+-- ## CSV ------------------------------------------------------
+
+-- load csv → (cols, rows)
+function m.read(file,    cols,rows,head) --> cols,rows
+  rows = {}
+  for r in l.csv(file) do
+    if head then rows[1+#rows] = m.cells(cols,r)
+    else head=r; cols = m.head(r) end end
+  return cols,rows end
 
 -- print tree as if/else rules
 function m.show(node,pre) --> nil
@@ -302,29 +313,70 @@ eg["--cuts"] = function(    cols,rows,best,y)
   assert(best and best.col and best.v,
          "cuts returns {col,v}") end
 
-eg["--tree"] = function(    cols,rows,root,count)
+eg["--tree"] = function(    cols,rows,root,count,y,r1,r2)
   seed(the.seed)
-  cols = m.head{"X1","X2"}; rows = {}
-  for i=1,64 do rows[i] = m.cells(cols, {rand(), rand()}) end
-  root = m.tree(cols, rows, the.leaf, the.p, the.bins)
+  cols = m.head{"X1","X2","class!"}; rows = {}
+  for i=1,64 do r1,r2 = rand(),rand()
+    rows[i] = m.cells(cols, {r1, r2, r1+r2<1 and "a" or "b"}) end
+  y = function(r) return r[3] end
+  root = m.tree(cols, rows, the.leaf, the.bins, y, Sym.new)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
   assert(l.o2("#rows", count(root)) == 64, "all preserved") end
 
-eg["--relevant"] = function(    cols,rows,root,leaf)
+eg["--relevant"] = function(    cols,rows,root,leaf,y,r1,r2)
   seed(the.seed)
-  cols = m.head{"X1","X2"}; rows = {}
-  for i=1,64 do rows[i] = m.cells(cols, {rand(), rand()}) end
-  root = m.tree(cols, rows, the.leaf, the.p, the.bins)
-  leaf = m.relevant(cols, root, {0.5, 0.5})
-  assert(l.o2("#leaf", #leaf) < the.leaf*2, "leaf small") end
+  cols = m.head{"X1","X2","class!"}; rows = {}
+  for i=1,64 do r1,r2 = rand(),rand()
+    rows[i] = m.cells(cols, {r1, r2, r1+r2<1 and "a" or "b"}) end
+  y = function(r) return r[3] end
+  root = m.tree(cols, rows, the.leaf, the.bins, y, Sym.new)
+  leaf = m.relevant(root, {0.1, 0.1})
+  assert(l.o2("#leaf", #leaf) > 0
+         and #leaf <= 64, "leaf in range") end
 
-eg["--show"] = function(    cols,rows,root)
+eg["--show"] = function(    cols,rows,root,y,r1,r2)
   seed(the.seed)
-  cols = m.head{"X1","X2"}; rows = {}
-  for i=1,32 do rows[i] = m.cells(cols, {rand(), rand()}) end
-  root = m.tree(cols, rows, the.leaf, the.p, the.bins)
+  cols = m.head{"X1","X2","class!"}; rows = {}
+  for i=1,64 do r1,r2 = rand(),rand()
+    rows[i] = m.cells(cols, {r1, r2, r1+r2<1 and "a" or "b"}) end
+  y = function(r) return r[3] end
+  root = m.tree(cols, rows, the.leaf, the.bins, y, Sym.new)
   m.show(root) end
+
+eg["--walk"] = function(    cols,rows,root,y,r1,r2,sizes)
+  seed(the.seed)
+  cols = m.head{"X1","X2","class!"}; rows = {}
+  for i=1,64 do r1,r2 = rand(),rand()
+    rows[i] = m.cells(cols, {r1, r2, r1+r2<1 and "a" or "b"}) end
+  y = function(r) return r[3] end
+  root = m.tree(cols, rows, the.leaf, the.bins, y, Sym.new)
+  sizes = Num.new()
+  m.walk(root, function(leaf) sizes:add(#leaf.rows) end)
+  assert(l.o2("leafN", sizes.n) > 0, "walk hit leaves")
+  assert(sizes.mu * sizes.n == 64, "all rows accounted") end
+
+eg["--vote"] = function(    rows,v)
+  rows = {{1,"a"},{2,"a"},{3,"b"},{4,"a"},{5,"c"}}
+  v = m.vote(rows, function(r) return r[2] end, Sym.new)
+  assert(l.o2("majority", v) == "a", "Sym vote = mode")
+  v = m.vote(rows, function(r) return r[1] end, Num.new)
+  assert(l.o2("mean", v) == 3, "Num vote = mu") end
+
+eg["--nn"] = function(    cols,rows,near)
+  cols = m.head{"X1","X2"}; rows = {}
+  for _,r in ipairs{{1,1},{5,5},{9,9}} do
+    rows[1+#rows] = m.cells(cols,r) end
+  near = m.nn(cols, {4,4}, rows, the.p)
+  assert(l.o2("near", near)[1] == 5, "nearest to (4,4) is (5,5)") end
+
+eg["--read"] = function(    tmp,f,cols,rows)
+  tmp = os.tmpname()
+  f = io.open(tmp,"w")
+  f:write("X1,X2,class!\n1,2,a\n3,4,b\n"); f:close()
+  cols,rows = m.read(tmp); os.remove(tmp)
+  assert(l.o2("#rows", #rows) == 2, "2 rows")
+  assert(cols.klass.txt == "class!", "klass col") end
 
 eg["--all"] = function(    ks)
   ks={}; for k in pairs(eg) do

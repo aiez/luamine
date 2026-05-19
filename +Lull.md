@@ -15,6 +15,7 @@ https://opensource.org/licenses/MIT -->
 ### Files
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, head, dist, tree, ...)
-- [Makefile](#file-makefile) — build, lint, pdf, sh, vi targets
-- [style.md](#file-style-md) — read-fast cheat sheet for code
-- [CONTRIBUTING.md](#file-contributing-md) — rules, header conventions, Makefile, "update" workflow
+- [ctree.lua](#file-ctree-lua) — classification tree (train/test cv app)
+- [rtree.lua](#file-rtree-lua) — regression tree (train/test cv app)
+- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv targets
+- [style.md](#file-style-md) — read-fast cheat sheet + contributing rules

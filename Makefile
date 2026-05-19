@@ -6,7 +6,7 @@ need   = @command -v $(1) >/dev/null || { printf "missing: %s (needed for %s)\n"
 help: ## show help
 	@gawk 'BEGIN {FS = ":.*?##"; \
 	         printf "\nUsage:\n  make \033[36m<target>\033[0m [VAR=val ...]\n\ntargets:\n"} \
-	       /^[~a-zA-Z0-9_%\.\/-]+[ ]*:.*?##/ { \
+	       /^[~a-zA-Z0-9_%\.\/ -]+:.*?##/ { \
 	         printf("  \033[36m%-20s\033[0m %s\n", $$1, $$2) | "sort" }' $(MAKEFILE_LIST)
 
 push: ## prompt msg, commit -am, push
@@ -43,7 +43,7 @@ Ignore ?= 211 212 213 311 312 421 422 431 432 611 612 613 614 631
 
 check: ## luacheck all .lua files (var: Ignore)
 	$(call need,luacheck,check)
-	@luacheck --ignore $(Ignore) *.lua
+	@luacheck --ignore $(Ignore) -- *.lua
 
 doctor: ## check required tools (✓ found, ✗ missing)
 	@for e in \
@@ -96,6 +96,42 @@ sequences are "[[" Comment "]]","--" Comment,C-string end sequences
 end style
 endef
 export LUASSH
+
+DATA ?= auto.csv
+M    ?= 20
+N    ?= 5
+SEED ?= 1
+
+define XVAL_AWK
+NR==1 { header=$$0; next }
+{ rows[++rn]=$$0 }
+END {
+  srand(seed)
+  for(i=rn;i>1;i--){j=int(rand()*i)+1;t=rows[i];rows[i]=rows[j];rows[j]=t}
+  per = int(rn/n)
+  for(f=1;f<=n;f++){
+    lo = (f-1)*per + 1
+    hi = (f==n ? rn : f*per)
+    tr = dir "/r" rep "_f" f "_train.csv"
+    te = dir "/r" rep "_f" f "_test.csv"
+    print header > tr; print header > te
+    for(i=1;i<=rn;i++) print rows[i] > (i>=lo && i<=hi ? te : tr)
+    close(tr); close(te)
+  }
+}
+endef
+export XVAL_AWK
+
+cv-c cv-r: cv-%: $(DATA) ## cross-val % = c|r; vars: DATA M N SEED
+	@D=$$(mktemp -d /tmp/xv.XXXXXX); trap "rm -rf $$D" EXIT; \
+	 for r in $$(seq 1 $(M)); do \
+	   awk -v seed=$$(($(SEED)+r)) -v n=$(N) -v rep=$$r \
+	       -v dir=$$D "$$XVAL_AWK" $<; \
+	 done; \
+	 NCPU=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu); \
+	 ls $$D/*_train.csv | sed 's/_train.csv$$//' | \
+	   xargs -P $$NCPU -I% \
+	     lua $*tree.lua -t %_train.csv -T %_test.csv --run
 
 ~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps (vars: Font Cols Orient)
 	$(call need,a2ps,pdf)
