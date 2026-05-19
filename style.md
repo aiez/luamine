@@ -1,103 +1,67 @@
-# Style — read-fast cheat sheet for code
+# Style + Contributing -- read fast, write compact
 
-*Everything a programmer needs to parse this gist's code on sight.*
+*Cheat sheet for parsing AND writing code in this gist.*
 
-## Names (HINT: name = type)
-- `i` = self (never int) | `n` = int/count/idx
-- `s`/`v` = str/scalar | `fn`/`ok` = cb/bool
-- `t` = generic table
-- `num`/`sym`/`data`/`node`/`col`/`cut` = class instances
-- `at` = idx | `err` = delta | `lo`/`hi` = bounds
-- `mu`/`sd` = mean/stdev
-- plural (`ss`,`vs`,`cols`,`rows`,`xs`=feats,`ys`=goals) = list
+**Smoosh rule**: this doc itself follows the code style -- terse,
+dense, no filler. When extending it, drop articles/redundancy,
+favor fragments + tables, max info/line.
+
+## Philosophy
+- **COI** compose, not inherit
+- **SSOT** config from one help str
+- **BOB** funcs <=5 lines -- warn not mandatory
+- **BAIL** one-line guards
+- **KISS** one func, one job
+- **ZIP** max logic/screen, min whitespace
+- **HINT** names = types
+- **ASCII only** (no `->`, `x` etc -- break a2ps PDF)
+- Indent 2, width <=65 everywhere; `local` all top funcs
+
+## Names (HINT)
+- `i` = self (every method; ctors don't take self)
+- `n` = int/count/idx | `s`/`v` = str/scalar
+- `t` = generic table | `fn`/`ok` = cb/bool
+- `at` = col idx | `lo`/`hi` = bounds | `mu`/`sd` = stats
+- `num`/`sym`/`col`/`node`/`row` = domain instances
+- Plurals (`cols`,`rows`,`xs`=feats,`ys`=goals) = lists
 
 ## Casing
-- `Pascal` = class + ctor (`Sym`, `Num`, `Data`)
-- `camel` = instance (`sym`, `num`, `data`)
-- `m` = always "this module's export table" (file-local)
-- `l` = always `require"lib"` import alias
+- `Pascal` = class + ctor (`Sym`,`Num`,`Confuse`)
+- `camel` = instance | `m` = own module exports
+- `l` = `require"lib"` | `lull` = `require"lull"`
 
-## Function signatures + comments
-- One-line `--` comment immediately above `function`
-  (no blank line between)
-- Locals declared in arg list after GAP (Lua perf idiom)
-- GAP: 4 spaces separate args from locals; no spaces
-  between locals
-- Return type annotated `--> ...` in signature
+## Function signatures
+- One-line `--` comment above (no blank between)
+- Locals declared in arg list after 4-space GAP
+- Return type via `--> ...`
 
-**Type-hint rule** (preference order):
-1. **Pass-through arg** → arg name. `push(t,x) --> x`
-2. **Built local returned** → local name.
-   `values(rows,at,    u) --> u`
-3. **Multi-return** → list each, semantic where possible.
-   `welford(...,d) --> n,mu,m2`
-4. **Fresh inline value** → vocab from table below.
-   `sd --> qty`, `head --> tbl`, `Sym.new --> sym`
-
-**Type vocab** (for fresh-inline returns):
-
-| Vocab | Meaning |
-|---|---|
-| `tbl` | generic table |
-| `qty` | number |
-| `bool` | boolean |
-| `str` | string |
-| `v` | polymorphic scalar (str/qty/bool) — last resort |
-| `fn` | function/closure |
-| `nil` | nil |
-| `num`/`sym` | class instances |
-| `cols`/`col`/`row`/`rows` | domain types |
-
-Avoid `any`. Unions: `a|b` (e.g. `Num.bin --> v|qty`).
-
-**Short funcs**: `-->` on same line.
+**Short**:
 ```lua
--- shannon entropy in bits
-function ent(t,    e,N) --> n
+-- entropy in bits
+function ent(t,    e,N) --> qty
 ```
 
-**Long funcs**: `-->` ends args line; locals wrap next.
+**Long return list**: put on its own comment line above:
 ```lua
--- partition rows by (col,v); → left,right,sums,ops,v
-function divides(col,v,rows,y,Sumr,    --> ls,rs,lsum,rsum,op1,op2,v
+-- partition rows; returns ls,rs,lsum,rsum,op1,op2,v
+function divides(col,v,rows,y,Sumr,
                  ls,rs,lsum,rsum,x,match)
 ```
 
-## Density
+**Type vocab**: `tbl`/`qty`/`bool`/`str`/`v`/`fn`/`nil` +
+domain types. Unions: `a|b`.
+
+## Class-as-API (Sym/Num/Confuse pattern)
 ```lua
--- Lonely End: join if possible
-function Tree(score) return new(TREE, {score=score}) end
--- pack with ; and and/or
-if v~="?" then i:add(v,w or 1) end; return v
+local Sym = {}
+m.Sym = Sym
+function Sym.new(s,at)   return l.new(Sym, {...}) end
+function Sym.add(i,v)    i.has[v] = ... end   -- :add
+function Sym.mid(i)      return ... end       -- :mid
 ```
-
-## Lifecycle grouping (OO)
-Group methods by lifecycle, not class. Stack same-name
-methods (polymorphism).
-1. Struct (ctor) 2. Update (`add`,`sub`)
-3. Query (`mid`,`spread`)
-Tag stages: `-- ## update ---`
-
-## Multi-file architecture
-- `lib.lua` — generic helpers (list, stats, csv, cli, o).
-  Self-contained, requires nothing. Returns module table.
-- `lull.lua` — AI primitives (Num, Sym, head, cells, dist,
-  cuts, divides, tree, relevant, show). `require"lib"`.
-- App files (`ctree.lua`, `rtree.lua`, ...) —
-  `require"lib"` + `require"lull"`. One task per file.
-
-Each file is **standalone runnable** (`lua FILE.lua --eg`)
-AND **importable** (`require"FILE"` returns module table).
-
-## Module convention
-Every file declares `local m = {}` near the top, then
-`local eg = {}` near the eg section (declared where used).
-Methods use `function m.foo(...)`. Bottom returns `return m`.
-Saves width. Importers bind own name:
-```lua
-local l    = require"lib"
-local lull = require"lull"
-```
+- ctor `.new` returns instance via `l.new(mt, t)`
+- methods take `i` as first arg -> callable as `sym:add(v)`
+- group by lifecycle: ctor -> update -> query
 
 ## File skeleton
 ```lua
@@ -106,162 +70,109 @@ local lull = require"lull"
 --   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the,help = {},{},[[
-NAME, SYNOPSIS, OPTIONS, ACTIONS
+NAME / SYNOPSIS / OPTIONS / ACTIONS
 ]]
-local floor,exp = math.floor, math.exp     -- aliases as needed
-local l = require"lib"                     -- skip in lib.lua
+local floor = math.floor             -- aliases
+local l    = require"lib"            -- skip in lib.lua
 
--- ## section ---
+-- ## section ----
 function m.foo(...) ... end
 
--- ## eg ---
+-- ## eg ----
 local eg = {}
-eg["--foo"] = function() ... end
-eg["--all"] = function(    ks)
-  ks={}; for k in pairs(eg) do
-    if k~="--all" then ks[1+#ks]=k end end
-  for _,k in ipairs(l.sort(ks)) do
-    seed(the.seed); print("--",k); eg[k]() end
-  print("all pass") end
+eg["--foo"] = function() ... return l.chk(...) end
 
-the = l.settings(help)        -- always run
-if (arg[0] or ""):find"FILE%.lua$" then
-  l.main(the, eg, b4) end
+l.boot(the,help,eg,b4,"FILE")        -- tail = 2 lines
 return m
 ```
 
-Order rationale:
-- `b4` snapshot **first** (before any require/globals)
-- `m,the,help` chained (`the={}` placeholder; reassigned later)
-- math aliases compact (group by signature line width ≤65)
-- `require` after help (no functional reason for top placement)
-- `local eg = {}` near eg section (declared where used)
-
-`l.main` parses argv (updates `the` via `-x val`, runs egs
-via `--name`), then rogue-checks `_G` against `b4`.
+Order: `b4` snapshot first -> `m,the,help` chained -> aliases ->
+require -> funcs -> egs -> `l.boot` -> return.
 
 **Domain funcs take config as args**, not from `the`.
-e.g. `lull.dist(cols,r1,r2,p)`, `Num:bin(v,bins)`. Caller
-owns config; `the` only holds defaults for own egs/main.
+`the` only for own egs/main entry.
 
-## Help string (top of every source file)
-SSOT. NAME matches filename. Sections: NAME, SYNOPSIS,
-OPTIONS (`-x  key=default  desc`), ACTIONS (`--name  desc`).
+## CLI / help
+- Settings live in help string only. `l.boot` parses -> `the`.
+- Help format: `-x  key=default  desc`
+- Flag: `-<first-char-of-key> val`. Collisions = bug.
+- Action: `--<name>` runs `eg["--<name>"]()`
+- `l.main` auto-intercepts: `--all`, `--the`, `-h`/`--help`.
+  Don't define these as egs.
 
-## CLI standard
-Settings live ONLY in help string. `lib.settings(help)`
-scans for `key=default` pairs → builds `the` table. Values
-coerced via `lib.thing()` (bool/num/str).
+## Eg pattern (chk + pcall driver)
+Each eg returns `(flag,msg)` via `l.chk`. Driver pcalls + tracks.
 
-Two CLI verbs:
-- **Update setting**: `-<first-char-of-key> <val>`
-  e.g. `-b 20` sets `bins=20`. Collisions = bug.
-- **Run eg**: `--<name>` invokes `eg["--<name>"]()`.
-  Each ACTION has matching `eg` entry. `--all` runs every.
+```lua
+eg["--Sym"] = function(    sym)
+  sym = Sym.new()
+  for _,v in ipairs{"a","a","b","a","c"} do sym:add(v) end
+  return l.chk({"mid",      sym:mid(),      "a"},
+               {"spread>0", sym:spread()>0, true},
+               {"bin id",   sym:bin("z"),   "z"}) end
+```
 
-## CSV format
-Header row names cols. First-letter caps = `Num`, else `Sym`.
-Suffix `X`=skip, `-`=goal min, `+`=goal max, `!`=klass.
-Unsuffixed = x (feature). Rows sorted ascending by `disty`
-(distance to reference optimum) — row 1 = best.
+- Each case: `{tag, got, want}` triple
+- `l.chk` prints each `tag = got` then asserts `got==want`
+- First-fail returns `(false, tag)`; pass returns `true`
+- Print-only egs (`m.show(root)`): end with `return true`
+- Single-eg run: silent on pass, "FAIL ..." on fail
+- `--all`: prints `-- name` per eg, summary + fail list
+
+## Module convention
+- `lib.lua` -- generic helpers (list/stats/csv/cli/o/Confuse).
+  Self-contained.
+- `lull.lua` -- AI primitives (Num/Sym/head/dist*/tree/...).
+  `require"lib"`.
+- Apps (`ctree.lua`, `rtree.lua`) -- one task per file.
+  `require"lib" + "lull"`.
+
+Each file standalone-runnable AND importable.
+
+## CSV
+Header row names cols. Caps first letter = `Num`, else `Sym`.
+Suffix: `X`=skip, `-`=goal min, `+`=goal max, `!`=klass.
+Rows sorted ascending by `disty` (lower = better).
 
 ```csv
-Clndrs, Volume, HpX, Model, origin, Lbs-, Acc+, Mpg+
-4,      90,     48,  78,    2,      1985, 21.5, 40
-4,      91,     67,  82,    3,      1965, 15.7, 38
-8,      350,    165, 72,    1,      4274, 12,   13
-8,      400,    175, 73,    1,      5140, 12,   11
+Clndrs, Volume, HpX, Lbs-, Acc+, Mpg+
+4,      90,     48,  1985, 21.5, 40
 ```
-Note: rows sorted by disty (distance to reference optimum).
-
-## Eg pattern: trace + assert
-Every eg should:
-- print ≥1 labeled line of output (visible signal it ran)
-- check ≥1 `assert`
-
-Use `m.o2(s,x) --> x` as a chainable trace helper.
-Definition:
-```lua
--- print "tag = pretty(x)"; return x (chainable in asserts)
-function m.o2(s,x) --> x
-  print(s.." =", m.o(x)); return x end
-```
-
-**Chain inside assert** when checking one simple value:
-```lua
-assert(m.o2("mid", num:mid()) == 3, "mu")
-assert(m.o2("#all", #cols.all) == 5, "5 cols")
-```
-
-**Standalone trace + asserts** when checking multiple
-properties:
-```lua
-m.o2("welford", {n=n, mu=mu, m2=m2})
-assert(n==5 and mu==3, "n,mu")
-assert(math.abs(m.sd(n,m2) - 1.5811) < 1E-3, "sd")
-```
-
-**Egs that already print** (like `m.show(tree)`) need no
-extra `o2` — their natural output counts.
-
-# Contributing
-
-## Rules (philosophy)
-- COI: compose, not inherit
-- SSOT: config from one help str
-- BOB: funcs ≤5 lines — **warning, not mandatory**.
-  Minor overruns OK if cohesive.
-- BAIL: one-line guards
-- KISS: one func one job
-- ZIP: max logic/screen, min whitespace
-- HINT: names act as types
-- Indent 2, width ≤65 **everywhere** (code, comments,
-  help string, asserts), `local` all standalone funcs
 
 ## Header file (gist landing)
-Filename starts with low-ASCII (e.g. `+name.md`) so it sorts
-first in gist UI (gist title = first file alphabetically).
-Contains: copyright HTML comment, hero image (right-aligned),
-badge row (purpose/license/language/author), one-line subtitle
-(`### A little X library`), short URL, **Files** TOC.
-TOC anchors: gist format `#file-<name>-<ext>` (lowercase,
-dots→dashes, leading punctuation stripped).
+Filename starts with `,` (comma, ASCII 44) so it sorts first.
+Avoid `+` (vim cmd flag), `!` (shell history), `~` (ambiguous).
+Contains: copyright HTML, hero image, badge row, recursive
+subtitle, short URL, Files TOC.
 
-## On "update"
-When user says `update`:
-1. Re-read all rules in this file
-2. Audit every file in gist (header, source, Makefile)
-3. **Print plan** of proposed changes (file → what changes)
-4. **Pause for confirmation** before any write
-5. On approval: apply
+TOC anchors: gist format `#file-<name>-<ext>` (lowercase,
+dots/punct stripped).
+
+## Makefile
+- Modeline `# vim: ts=2 sw=2 sts=2 et :` + `SHELL := /bin/bash`
+- Self-doc: `target: ## desc` parsed by `help` (gawk)
+- Defaults: `Var ?= val # for <rule>` -- `help` shows them in
+  auto-generated **defaults** section. SSOT.
+- Silent recipes via `@` prefix; `$$` for shell vars
+- Tool guard: `$(call need,tool,target)`
+- Multi-line shell blobs: `define X ... endef` + `export X`
+- No temp files in `~`. Use `mktemp -d`+`trap "rm -rf $$D" EXIT`
+- Pattern rules: `~/tmp/%.pdf : %.lua Makefile`
+- Static-pattern (shared body, multi-target):
+  `cv-c cv-r: cv-%: $(DATA)`
+- ANSI color: `\033[36m...\033[0m`
 
 ## luacheck
-Ignores live in Makefile `check` target as `--ignore`
-flags (var `Ignore`). No `.luacheckrc` file, no per-file
-`-- luacheck: ignore ...` line. Single source. Override:
-`make check Ignore="211 631"`.
+Ignores live in Makefile `check` target (var `Ignore`).
+No `.luacheckrc`, no per-file `-- luacheck: ignore`. SSOT.
+
+## On "update"
+1. Re-read this file
+2. Audit every file in gist
+3. **Print plan** of changes (file -> what)
+4. **Pause for confirmation**
+5. On approval: apply
 
 ## Known fossils
-- Per-func one-line `--` comments missing in older code
-- Return type `-->` annotations not yet retro-applied
-
-## Makefile conventions
-- Top modeline: `# vim: ts=2 sw=2 sts=2 et :`
-- `SHELL := /bin/bash`
-- Self-doc: `target: ## desc` + `help` parses `##` via gawk
-- Silent recipes: `@` prefix; `$$` for shell vars
-- Tool guard: `need = @command -v $(1) >/dev/null \`
-  `|| { echo missing; exit 1; }`; call
-  `$(call need,tool,target)`
-- Overridable vars: `?=` (e.g. `Font ?= 5`); immediate: `:=`
-- Cross-platform: `open || xdg-open || true`
-- Multi-line shell blobs: `define X ... endef` + `export X`
-- **No temp files in `~`**. Prefer process sub:
-  `<(echo "$$X")`, `-c "$$X"` (fd, no file). If tool needs
-  path: `D=$$(mktemp -d); trap "rm -rf $$D" EXIT;`
-  `echo "$$X" > $$D/cfg; HOME=$$D tool ...` (override
-  `HOME` to fake dotfiles)
-- `doctor` target = tool check w/ install hints (mac+linux)
-- Pattern rules: `~/tmp/%.pdf : %.lua Makefile`
-- Static-pattern rules for shared body: `cv-c cv-r: cv-%: ...`
-- ANSI color: `\033[36m...\033[0m`
+- Per-func `--` comments missing in older code
+- `-->` return annotations not retro-applied everywhere
