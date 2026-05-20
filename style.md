@@ -69,11 +69,10 @@ function Sym.mid(i)      return ... end       -- :mid
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m,the,help = {},{},[[
-NAME / SYNOPSIS / OPTIONS / ACTIONS
-]]
+local m = {}                         -- help lives in about.lua
 local floor = math.floor             -- aliases
 local l    = require"lib"            -- skip in lib.lua
+local the  = l.the                   -- shared config
 
 -- ## section ----
 function m.foo(...) ... end
@@ -82,23 +81,40 @@ function m.foo(...) ... end
 local eg = {}
 eg["--foo"] = function() ... return l.chk(...) end
 
-l.boot(the,help,eg,b4,"FILE")        -- tail = 2 lines
+l.boot(eg,b4,"FILE")                 -- tail = 2 lines
 return m
 ```
 
-Order: `b4` snapshot first -> `m,the,help` chained -> aliases ->
-require -> funcs -> egs -> `l.boot` -> return.
+Order: `b4` snapshot -> `m` -> aliases -> require -> `the=l.the`
+-> funcs -> egs -> `l.boot` -> return. (`lib.lua` differs: it
+owns `local m,the={},{}`, sets `m.the=the` + `m.about=require"about"`.)
 
-**Domain funcs take config as args**, not from `the`.
-`the` only for own egs/main entry.
+Add this file's options + egs to `about.lua` (`## <file>` and
+`## <file> eg`). `make check-about` enforces sync.
+
+**Domain funcs take config as args** where it matters (multi-level
+or per-call override: `y`/`leaf`/`Sumr`). Deep single-consumer
+defaults may read `the` at the leaf (`bins`/`p`: `x or the.x`).
 
 ## CLI / help
-- Settings live in help string only. `l.boot` parses -> `the`.
-- Help format: `-x  key=default  desc`
-- Flag: `-<first-char-of-key> val`. Collisions = bug.
+- All help text lives in `about.lua` (SSOT), sectioned by
+  `## <file>` (options) + `## <file> eg` (eg docs), plus shared
+  `## all` / `## all eg`. `l.boot(eg,b4,name)` reads it.
+- One shared config: `the` lives in `lib` (`l.the`); each file
+  does `local the = l.the`. `l.settings` merges `## all` + this
+  file's section into it.
+- Option line: `[ -x ]  --longkey[=default]  desc`. Lines with
+  `=default` seed `the`; action lines (no `=`) don't.
+- Flags are **long-only** (`--bins`) except canonical shorts
+  `-t`(train), `-T`(test), `-h`(help). No first-char derivation;
+  unknown flag = `assert` "bad flag". No single-letter collisions.
 - Action: `--<name>` runs `eg["--<name>"]()`
 - `l.main` auto-intercepts: `--all`, `--the`, `-h`/`--help`.
   Don't define these as egs.
+- `l.help(name)` prints 4 blocks: `## name`, `## all`,
+  `## name eg`, `## all eg`.
+- `make check-about` lints `about.lua` vs code: used-undeclared
+  key/eg = FAIL; declared-unused = warn (stubs may predeclare).
 
 ## Eg pattern (chk + pcall driver)
 Each eg returns `(flag,msg)` via `l.chk`. Driver pcalls + tracks.
@@ -122,9 +138,9 @@ eg["--Sym"] = function(    sym)
 ## Module convention
 - `lib.lua` -- generic helpers (list/stats/csv/cli/o/Confuse).
   Self-contained.
-- `lull.lua` -- AI primitives (Num/Sym/head/dist*/tree/...).
+- `lull.lua` -- AI primitives (Num/Sym/Cols/dist*/tree/...).
   `require"lib"`.
-- Apps (`ctree.lua`, `rtree.lua`) -- one task per file.
+- Apps (`ltree.lua`, ...) -- one task per file.
   `require"lib" + "lull"`.
 
 Each file standalone-runnable AND importable.

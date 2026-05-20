@@ -2,24 +2,7 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m,the,help = {},{},[[
-NAME
-      lmeans.lua - kmeans clustering (kmeans++ seed)
-
-  SYNOPSIS
-      lmeans.lua [-t train.csv] [-k N] [-p N] [-s N] [--ACTION]
-
-  OPTIONS
-      -t  train=~/gits/moot/optimize/misc/auto93.csv  train CSV
-      -k  k=8             num clusters
-      -p  p=2             Minkowski exponent
-      -s  seed=1          RNG seed
-
-  ACTIONS
-      --the         print defaults
-      --all         run all egs
-      --run         cluster rows; show centroids
-]]
+local m = {}
 -- API SKETCH:
 --   m.seed(cols,rows,k,p)    --> centroids (kmeans++ D^2 trick)
 --     -- first random; next weighted by dist^2 to nearest centroid
@@ -31,6 +14,7 @@ NAME
 -- DEPENDS: lull.near, lull.distx, lull.Num.mid, lull.Sym.mid
 
 local l = require"lib"
+local the = l.the
 
 -- TBD; will require"lull" once body lands
 function m.run(the) --> nil
@@ -40,5 +24,5 @@ function m.run(the) --> nil
 local eg = {}
 eg["--run"] = function() m.run(the); return true end
 
-l.boot(the,help,eg,b4,"lmeans")
+l.boot(eg,b4,"lmeans")
 return m

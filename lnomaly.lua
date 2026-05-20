@@ -2,26 +2,7 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m,the,help = {},{},[[
-NAME
-      lnomaly.lua - anomaly / outlier detection
-
-  SYNOPSIS
-      lnomaly.lua [-t train.csv] [-k N] [-p N] [-q F]
-                   [-s N] [--ACTION]
-
-  OPTIONS
-      -t  train=~/gits/moot/optimize/misc/auto93.csv  CSV
-      -k  k=5             kth-neighbor dist as score
-      -p  p=2             Minkowski exponent
-      -q  q=0.95          quantile cutoff for outlier
-      -s  seed=1          RNG seed
-
-  ACTIONS
-      --the         print defaults
-      --all         run all egs
-      --run         score rows, flag those > q-quantile
-]]
+local m = {}
 -- API SKETCH:
 --   m.score(cols,row,rows,k,p) --> qty
 --     -- distx(cols, row, near(cols,row,rows,p)[k+1], p)
@@ -32,6 +13,7 @@ NAME
 -- DEPENDS: lull.near, lull.distx
 
 local l = require"lib"
+local the = l.the
 
 -- TBD; will require"lull" once body lands
 function m.run(the) --> nil
@@ -41,5 +23,5 @@ function m.run(the) --> nil
 local eg = {}
 eg["--run"] = function() m.run(the); return true end
 
-l.boot(the,help,eg,b4,"lnomaly")
+l.boot(eg,b4,"lnomaly")
 return m

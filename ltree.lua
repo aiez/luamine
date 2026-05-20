@@ -2,30 +2,9 @@
 -- conventions:
 --   tiny.cc/lu#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m,the,help = {},{},[[
-NAME
-      ltree.lua - tree train/test (nums=regress | syms=classify)
-
-  SYNOPSIS
-      ltree.lua [-t train] [-T test] [-b N] [-l N] [-p N]
-                [-s N] [-m nums|syms] [--ACTION]
-
-  OPTIONS
-      -t  train=~/gits/moot/optimize/misc/auto93.csv  train CSV
-      -T  Test=~/gits/moot/optimize/misc/auto93.csv   test CSV
-      -b  bins=10        Num.bin count
-      -l  leaf=8         stop recursion when #rows<leaf
-      -p  p=2            Minkowski exponent
-      -s  seed=1         RNG seed
-      -c  cap=2048       random sample size before tree build
-      -m  mode=nums      nums=regression, syms=classification
-
-  ACTIONS
-      --the         print defaults
-      --all         run all egs
-      --run         train, predict per mode, score stats
-]]
+local m = {}
 local l    = require"lib"
+local the = l.the
 local lu = require"lull"
 local abs  = math.abs
 
@@ -52,7 +31,7 @@ Mode.syms = {
 -- nums: regression; y = disty; predict via 1-NN at leaf
 Mode.nums = {
   Sumr = lu.Num.new,
-  y    = function(data, the) return function(r) 
+  y    = function(data, the) return function(r)
 	      return lu.disty(data.cols,r,the.p) end end,
   new  = function(file) return {file=file, errs={}} end,
   add  = function(s, r, root, data, y, the,    knn,yt,yp)
@@ -75,10 +54,10 @@ function m.run(the, src, testSrc, mode,
   mode  = mode or Mode[the.mode]
   data  = lu.Data.new(src)
   y     = mode.y(data, the)
-  root  = data:ftree(the.leaf, the.bins, the.p, the.cap)
+  root  = data:ftree(the.leaf, the.p, the.cap)
   ls    = lu.leafStats(root)
   print(("# leaves=%d  leafMu=%.1f"):format(ls.n, ls:mid()))
-  score = mode.new(the.Test or "")
+  score = mode.new(the.test or "")
   for r in testSrc do mode.add(score, r, root, data, y, the) end
   mode.show(score) end
 
@@ -89,8 +68,8 @@ eg["--run"] = function(    f)
   f = io.open(l.path(the.train))
   if not f then print("skip: no "..the.train); return true end
   f:close()
-  m.run(the, l.csv(the.train), lu.body(the.Test))
+  m.run(the, l.csv(the.train), lu.body(the.test))
   return true end
 
-l.boot(the,help,eg,b4,"ltree")
+l.boot(eg,b4,"ltree")
 return m

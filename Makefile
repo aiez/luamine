@@ -55,6 +55,31 @@ check: ## luacheck all .lua files
 	$(call need,luacheck,check)
 	@luacheck --ignore $(Ignore) -- *.lua
 
+check-about: ## cross-check about.lua keys/egs vs code
+	@gawk '\
+	  FILENAME=="about.lua" { \
+	    if (match($$0,/^##[ \t]+([a-z]+)([ \t]+eg)?[ \t]*$$/,h)) \
+	      sec = (h[2]=="" ? "opt" : "eg"); \
+	    if (sec=="opt" && match($$0,/--([A-Za-z_][A-Za-z0-9_]*)=/,a)) \
+	      declKey[a[1]]=1; \
+	    if (sec=="eg"  && match($$0,/--([A-Za-z0-9]+)/,b)) \
+	      declEg[b[1]]=1; \
+	    next } \
+	  { s=$$0; while (match(s,/the\.([A-Za-z_][A-Za-z0-9_]*)/,a)) { \
+	      useKey[a[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
+	  { s=$$0; while (match(s,/eg\["--([A-Za-z0-9]+)"\]/,c)) { \
+	      defEg[c[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
+	  END { \
+	    split("all the help run",w," "); for(i in w) declEg[w[i]]=1; \
+	    bad=0; \
+	    for(k in useKey) if(!declKey[k] && k!="") {print "FAIL used-undeclared key: the."k; bad=1} \
+	    for(e in defEg)  if(!declEg[e])           {print "FAIL used-undeclared eg:  --"e;  bad=1} \
+	    for(k in declKey) if(!useKey[k])          {print "warn declared-unused key:  --"k} \
+	    for(e in declEg)  if(!defEg[e] && e!="all" && e!="the" && e!="help") \
+	                                              {print "warn declared-unused eg:   --"e}; \
+	    print (bad ? "check-about: FAIL" : "check-about: OK"); exit bad }' \
+	  about.lua $(filter-out about.lua,$(wildcard *.lua))
+
 doctor: ## check required tools (✓ found, ✗ missing)
 	@for e in \
 	   "bash|sh target, pdf trap (process subst)" \

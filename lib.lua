@@ -2,39 +2,9 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m,the,help = {},{},[[
-NAME
-      lib.lua - generic helpers (list, stats, csv, cli, o)
-
-  SYNOPSIS
-      lib.lua [-c N] [-e N] [-k N] [-s N] [--ACTION]
-
-  OPTIONS
-      -c  cliffs=0.195  Cliff's delta threshold
-      -e  eps=0.35      Cohen's threshold (x sd)
-      -k  ksconf=1.36   KS test threshold
-      -s  seed=1        RNG seed
-
-  ACTIONS
-      --the         print defaults
-      --all         run all egs
-      --sort        sort asc/desc
-      --welford     online n,mu,m2
-      --mode        mode of dict
-      --sd          stdev from n,m2
-      --ent         shannon entropy
-      --bisect      sorted rank lookup
-      --cliffs      Cliff's delta
-      --ks          Kolmogorov-Smirnov
-      --pooledSd    pooled sd of two samples
-      --same        eps+cliffs+ks combo
-      --topTier     dict best-tier by mu
-      --confuse     Confuse class: add+show
-      --thing       str->bool/num/str
-      --o           pretty-print
-      --csv         stream csv rows
-      --gauss       1k sum-of-3 rand
-]]
+local m,the = {},{}
+m.the    = the              -- the ONE shared config; files alias l.the
+m.about  = require"about"    -- the ONE source of all help text
 local abs,floor,log,max,rand,seed =
         math.abs, math.floor, math.log,
         math.max, math.random, math.randomseed
@@ -66,12 +36,6 @@ function m.values(rows,at) --> u
   return m.kap(rows, function(_,r)
     if r[at]~="?" then return r[at] end end) end
 
--- n-1 quantile slice boundaries (caller must pre-sort)
-function m.slices(t,n,    u,step) --> u
-  u,step = {}, #t / n
-  for k=1,n-1 do u[k]=t[floor(k*step)] end
-  return u end
-
 -- closure: nth field of row
 function m.nth(n) --> fn
   return function(t) return t[n] end end
@@ -89,13 +53,14 @@ function m.keysort(t,fn,cmp,    d) --> t
   d = function(x) return {fn(x),x} end
   return m.map(m.sort(m.map(t,d),(cmp or m.lt)(1)),m.nth(2)) end
 
--- ## memo -----------------------------------------------------
+-- one random item from list
+function m.any(t) --> x
+  return t[rand(#t)] end
 
--- symmetric 2-key memo: t[x][y] == t[y][x]. 1-key: pass k,k.
-function m.cache(x,y,t,fn,    v) --> v
-  if t[x] and t[x][y] then return t[x][y] end
-  if t[y] and t[y][x] then return t[y][x] end
-  t[x]=t[x] or {}; v=fn(); t[x][y]=v; return v end
+-- n random items (with replacement)
+function m.anys(t,n,    u) --> u
+  u={}; for _=1,n do u[1+#u]=m.any(t) end
+  return u end
 
 -- ## stats ----------------------------------------------------
 
@@ -282,12 +247,32 @@ function m.csv(filename,    f) --> fn
 
 -- ## cli ------------------------------------------------------
 
--- parse `key=default` from help; return settings table
-function m.settings(s,    u) --> u
+-- body of "## name" section in about, up to next "## " or EOF
+function m.section(about,name,    pat) --> str
+  pat = "\n##%s+"..name:gsub("%W","%%%1").."%s-\n(.-)\n##%s"
+  return (("\n"..about.."\n## "):match(pat)) or "" end
+
+-- merge defaults from "## all" + "## name" sections into `the`
+function m.settings(about,name,    body) --> the
+  for _,s in ipairs{"all",name} do
+    body = m.section(about,s)
+    for k,v in body:gmatch"%-%-(%w+)=(%S+)" do 
+      the[k]=m.thing(v) end end
+  return the end
+
+-- short->long alias map (only `-x --key=` lines: train/test)
+function m.aliases(about,    u) --> tbl
   u={}
-  for k,v in s:gmatch"[-]%S+%s+(%w+)=(%S+)" do
-    u[k] = m.thing(v) end
+  for s,lng in about:gmatch"%-(%a)%s+%-%-(%w+)=" do u[s]=lng end
   return u end
+
+-- print help for `name`: ## name, ## all, ## name eg, ## all eg
+function m.help(name,    a) --> nil
+  a = m.about
+  print(m.section(a,name))
+  print(m.section(a,"all"))
+  print(m.section(a,name.." eg"))
+  print(m.section(a,"all eg")) end
 
 -- run one eg with seed reset + pcall; return err-msg or nil
 function m.run1(eg,the,    ok,flag,msg) --> str|nil
@@ -309,35 +294,35 @@ function m.runAll(eg,the,    ks,fails,err) --> nil
   for _,f in ipairs(fails) do print("FAIL", f) end
   print(#fails==0 and "all pass" or (#fails.." failed")) end
 
--- parse argv: -k val updates the, --name runs eg; rogue-check
-function m.main(the,eg,b4,help,    a,n,txt,hit,err) --> nil
-  n, a = 1, _G.arg
-  while n <= #a do
-    txt = a[n]
-    if     txt=="-h" or txt=="--help" then print(help); return
-    elseif txt=="--all" then m.runAll(eg,the); n=n+1
+-- parse argv: --key/-t/-T val updates the, --name runs eg.
+-- long-only except canonical -t/-T/-h; reject unknown flags.
+function m.main(eg,b4,name,    a,n,txt,alias,key,err) --> nil
+  a,n,alias = _G.arg, 1, m.aliases(m.about)
+  while n <= #a do txt = a[n]
+    if     txt=="-h" or txt=="--help" then m.help(name); return
     elseif txt=="--the" then m.o2("the",the); n=n+1
+    elseif txt=="--all" then m.runAll(eg,the); n=n+1
     elseif eg[txt] then
       err = m.run1(eg[txt], the)
       if err then print("FAIL "..txt..": "..err) end
       n=n+1
+    elseif txt:sub(1,2)=="--" then
+      key = txt:sub(3); assert(the[key]~=nil, "bad flag: "..txt)
+      the[key] = m.thing(a[n+1] or ""); n=n+2
     elseif txt:sub(1,1)=="-" then
-      hit=false
-      for k in pairs(the) do
-        if txt=="-"..k:sub(1,1) then
-          the[k] = m.thing(a[n+1] or ""); hit=true; break end end
-      assert(hit, "bad flag: "..txt)
-      n = n+2
+      key = alias[txt:sub(2)]
+      assert(key and #txt==2, "bad flag: "..txt)
+      the[key] = m.thing(a[n+1] or ""); n=n+2
     else n=n+1 end end
   for k in pairs(_G) do
     if not b4[k] then print("rogue?",k) end end end
 
--- script tail: fill `the` from help; seed; dispatch if main
-function m.boot(the,help,eg,b4,name) --> nil
-  for k,v in pairs(m.settings(help)) do the[k]=v end
+-- script tail: fill `the` from about; seed; dispatch if main
+function m.boot(eg,b4,name) --> nil
+  m.settings(m.about, name)
   seed(the.seed)
   if (arg[0] or ""):find(name.."%.lua$") then
-    m.main(the,eg,b4,help) end end
+    m.main(eg,b4,name) end end
 
 -- ## eg -------------------------------------------------------
 local eg = {}
@@ -463,5 +448,5 @@ eg["--gauss"] = function(    n,mu,m2,v)
     {"mu~0", abs(mu) < 0.1,             true},
     {"sd~1", abs(m.sd(n,m2) - 1) < 0.1, true}) end
 
-m.boot(the,help,eg,b4,"lib")
+m.boot(eg,b4,"lib")
 return m
