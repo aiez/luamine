@@ -47,7 +47,6 @@ local l = require"lib"
 
 -- ctor for Sym col
 local Sym = {}
-m.Sym = Sym
 
 function Sym.new(s,at) --> sym
   return l.new(Sym, {at=at or 0, txt=s or "", has={}}) end
@@ -77,7 +76,6 @@ function Sym.cut(i,rows,    u) --> u
 
 -- ctor for Num col (goal: + max, - min)
 local Num = {}
-m.Num = Num
 
 function Num.new(s,at) --> num
   return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
@@ -125,11 +123,12 @@ function m.adds(src,it,fn) --> it
 function m.head(names,    col,all,x,y,klass) --> tbl
   all,x,y = {},{},{}
   for at,s in ipairs(names) do
-    col = l.push(all, (s:match"^[A-Z]" and Num or Sym).new(s,at))
+    col = (s:match"^[A-Z]" and Num or Sym).new(s,at)
+    l.push(all, col)
     if not s:find"X$" then
       l.push(s:find"[-+!]$" and y or x, col)
       if s:find"!$" then klass = col end end end
-  return {all=all, x=x, y=y, klass=klass, _cache={}} end
+  return {all=all, x=x, y=y, klass=klass, _cache={x={},y={}}} end
 
 -- coerce table-of-rows to iterator (header=t[1], rows=t[2..])
 local function asIter(src,    n) --> fn
@@ -137,29 +136,18 @@ local function asIter(src,    n) --> fn
   n=0; return function() n=n+1; return src[n] end end
 
 -- attach d.x (pair dist) and d.y (row->ideal) closures.
--- Caches live on i.cols._cache; wiped on every i:add.
+-- Caches live on i.cols._cache.{x,y}; wiped on every i:add.
 local function attachD(i) --> nil
   i.d = {}
-  i.d.x = function(r1,r2,p,    c,d)
-    c = i.cols._cache
-    c.x = c.x or {}
-    c.x[r1] = c.x[r1] or {}
-    if c.x[r1][r2] ~= nil then return c.x[r1][r2] end
-    d = m.distx(i.cols,r1,r2,p)
-    c.x[r1][r2] = d
-    c.x[r2] = c.x[r2] or {}; c.x[r2][r1] = d
-    return d end
-  i.d.y = function(r,p,    c,d)
-    c = i.cols._cache
-    c.y = c.y or {}
-    if c.y[r] ~= nil then return c.y[r] end
-    d = m.disty(i.cols,r,p)
-    c.y[r] = d
-    return d end end
+  i.d.x = function(r1,r2,p)
+    return l.cache(r1,r2, i.cols._cache.x, function()
+      return m.distx(i.cols,r1,r2,p) end) end
+  i.d.y = function(r,p)
+    return l.cache(r,r, i.cols._cache.y, function()
+      return m.disty(i.cols,r,p) end) end end
 
 -- ctor: src is iter yielding header then rows, OR list-of-lists.
 local Data = {}
-m.Data = Data
 
 function Data.new(src,    i,h) --> data
   i = l.new(Data, {cols=nil, rows={}})
@@ -172,7 +160,7 @@ function Data.new(src,    i,h) --> data
 
 -- wipe cache; update each col; append row.
 function Data.add(i,row) --> row
-  i.cols._cache = {}
+  i.cols._cache = {x={},y={}}
   for _,c in ipairs(i.cols.all) do c:add(row[c.at]) end
   i.rows[1+#i.rows] = row
   return row end
@@ -359,7 +347,7 @@ local function mock64(    n,gen) --> data
     if n > 65   then return nil end
     a,b = rand(),rand()
     return {a, b, a+b<1 and "lo" or "hi"} end
-  return m.Data.new(gen) end
+  return Data.new(gen) end
 
 eg["--Sym"] = function(    sym)
   sym = Sym.new()
@@ -398,7 +386,7 @@ eg["--head"] = function(    cols)
     {"X",    cols.all[5].goal, nil}) end
 
 eg["--Data"] = function(    data,r1,r2,d1,d2)
-  data = m.Data.new{{"X1","X2"},{1,1},{2,2},{3,3},{4,4},{5,5}}
+  data = Data.new{{"X1","X2"},{1,1},{2,2},{3,3},{4,4},{5,5}}
   r1, r2 = data.rows[1], data.rows[5]
   d1 = data.d.x(r1,r2,the.p)
   d2 = data.d.x(r1,r2,the.p)  -- cache hit
@@ -406,18 +394,18 @@ eg["--Data"] = function(    data,r1,r2,d1,d2)
     {"#rows",        #data.rows,                  5},
     {"col txt",      data.cols.all[1].txt,        "X1"},
     {"cache match",  d1==d2,                      true},
-    {"cache stored", data.cols._cache.x ~= nil,   true}) end
+    {"cache stored", next(data.cols._cache.x) ~= nil, true}) end
 
 eg["--clone"] = function(    a,b)
-  a = m.Data.new{{"X1","X2"},{1,1},{2,2},{3,3}}
+  a = Data.new{{"X1","X2"},{1,1},{2,2},{3,3}}
   b = a:clone()
   return l.chk(
     {"empty rows",  #b.rows,                      0},
     {"same hdr",    b.cols.all[1].txt,            "X1"},
-    {"fresh cache", b.cols._cache.x == nil,       true}) end
+    {"fresh cache", next(b.cols._cache.x) == nil, true}) end
 
 eg["--distx"] = function(    data,d1,d2)
-  data = m.Data.new{{"X1","X2"},{1,1},{2,2},{3,3},{4,4},{5,5}}
+  data = Data.new{{"X1","X2"},{1,1},{2,2},{3,3},{4,4},{5,5}}
   d1 = m.distx(data.cols,{1,1},{2,2},the.p)
   d2 = m.distx(data.cols,{1,1},{5,5},the.p)
   return l.chk(
@@ -425,7 +413,7 @@ eg["--distx"] = function(    data,d1,d2)
     {"d2>d1",  d2>d1, true}) end
 
 eg["--cut"] = function(    data,nums,syms)
-  data = m.Data.new{{"X1","name"},
+  data = Data.new{{"X1","name"},
     {1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}}
   nums = data.cols.x[1]:cut(data.rows, the.bins)
   syms = data.cols.x[2]:cut(data.rows); table.sort(syms)
@@ -530,5 +518,6 @@ eg["--disty"] = function(    data,d1,d2)
   d2 = m.disty(data.cols, {4,10,3000}, the.p)
   return l.chk({"dBest<dWorst", d1<d2, true}) end
 
+m.Sym, m.Num, m.Data = Sym,Num,Data
 l.boot(the,help,eg,b4,"lull")
 return m

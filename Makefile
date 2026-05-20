@@ -32,10 +32,17 @@ else
 alias grep='grep --color=auto'
 export LESS='-R'
 alias ll='ls -la' gs='git status -s' gd='git diff' gl='git log --oneline -20'
+# catppuccin: clone once per shell, wipe on exit; vi reuses it
+D=$$(mktemp -d); trap 'rm -rf "$$D"' EXIT
+git clone -q --depth 1 $(Theme) "$$D/cat" 2>/dev/null
+printf '%s\n' "$$VIMRC" > "$$D/vimrc"
+alias vi='nvim --clean -u "$$D/vimrc" -c "set rtp^=$$D/cat" -c "colorscheme catppuccin-mocha"'
 endef
 export BASHRC
 
-sh: ## launch tuned bash — no rc file
+sh: ## launch tuned bash + catppuccin (cloned once, wiped on exit)
+	$(call need,nvim,sh)
+	$(call need,git,sh)
 	@bash --rcfile <(echo "$$BASHRC") -i
 
 Font   ?= 5         # for ~/tmp/%.pdf
@@ -74,10 +81,16 @@ syntax on | filetype plugin indent on
 endef
 export VIMRC
 
+Theme ?= https://github.com/catppuccin/nvim # for sh, vi
+
 F ?= $(firstword $(wildcard *.lua)) # for vi
-vi: ## launch tuned nvim
+vi: ## launch tuned nvim + catppuccin (wiped on exit)
 	$(call need,nvim,vi)
-	@nvim --clean -c "$$VIMRC" $F
+	$(call need,git,vi)
+	@D=$$(mktemp -d); trap "rm -rf $$D" EXIT; \
+	 git clone -q --depth 1 $(Theme) $$D/cat; \
+	 nvim --clean -c "$$VIMRC" \
+	      -c "set rtp^=$$D/cat" -c "colorscheme catppuccin-mocha" $F
 
 define LUASSH
 style Lua is

@@ -89,6 +89,14 @@ function m.keysort(t,fn,cmp,    d) --> t
   d = function(x) return {fn(x),x} end
   return m.map(m.sort(m.map(t,d),(cmp or m.lt)(1)),m.nth(2)) end
 
+-- ## memo -----------------------------------------------------
+
+-- symmetric 2-key memo: t[x][y] == t[y][x]. 1-key: pass k,k.
+function m.cache(x,y,t,fn,    v) --> v
+  if t[x] and t[x][y] then return t[x][y] end
+  if t[y] and t[y][x] then return t[y][x] end
+  t[x]=t[x] or {}; v=fn(); t[x][y]=v; return v end
+
 -- ## stats ----------------------------------------------------
 
 -- online n,mu,m2 update for stdev (w defaults to 1)
