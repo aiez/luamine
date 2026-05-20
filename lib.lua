@@ -1,6 +1,8 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
+-- help options:
+--   tiny.cc/lull#file-about-lua
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
 m.the    = the              -- the ONE shared config; files alias l.the

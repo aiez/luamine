@@ -1,6 +1,8 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
+-- help options:
+--   tiny.cc/lull#file-about-lua
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 local floor,exp,abs = math.floor, math.exp, math.abs
@@ -60,8 +62,9 @@ function Num.mid(i) --> qty
 function Num.spread(i) --> qty
   return l.sd(i.n, i.m2) end
 
--- sigmoid-normalize v to 0..1
+-- sigmoid-normalize v to 0..1; "?" passthrough
 function Num.norm(i,v) --> qty
+  if v=="?" then return v end
   v = (v - i.mu) / (i:spread() + 1E-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
 
@@ -143,9 +146,8 @@ function Data.dxdy(i,p) --> tbl
 
 -- supervised tree; default = regression (disty + Num).
 function Data.tree(i,y,Sumr,leaf,  p) --> tbl
-  p, leaf = p or the.p, leaf or the.leaf
-  y = y or function(r) return m.disty(i.cols,r,p) end
-  return m.tree(i.cols,i.rows,leaf,y,Sumr or Num.new) end
+  return m.tree(i.cols, i.rows, leaf or the.leaf,
+                y or i:dxdy(p).y, Sumr or Num.new) end
 
 -- ## dist -----------------------------------------------------
 
@@ -157,8 +159,9 @@ function m.distx(cols,r1,r2,  p,    d,n,v1,v2) --> qty
     v1, v2 = r1[c.at], r2[c.at]
     if v1=="?" and v2=="?" then d=d+1
     elseif c.mu then
-      v1 = v1=="?" and (v2 > c.mu and 0 or 1) or c:norm(v1)
-      v2 = v2=="?" and (v1 > 0.5  and 0 or 1) or c:norm(v2)
+      v1, v2 = c:norm(v1), c:norm(v2)
+      if v1=="?" then v1 = v2 > 0.5 and 0 or 1 end
+      if v2=="?" then v2 = v1 > 0.5 and 0 or 1 end
       d = d + abs(v1-v2)^p
     else
       d = d + (v1==v2 and 0 or 1)^p end end
@@ -287,14 +290,7 @@ function m.show(node,pre) --> nil
   print(pre..node.col.txt.." "..node.op2.." "..l.o(node.v))
   m.show(node.right, pre.."| ") end
 
--- ## CSV ------------------------------------------------------
-
--- iter csv rows after header (typed by csv coercion)
-function m.body(file,    iter) --> fn
-  iter = l.csv(file); iter()
-  return iter end
-
--- ## eg -------------------------------------------------------
+-- ## eg -------------------------------------------------------
 local eg = {}
 
 -- build 64 random rows w/ diagonal label for tree egs
@@ -307,6 +303,11 @@ local function mock64(    n,gen) --> data
     a,b = rand(),rand()
     return {a, b, a+b<1 and "lo" or "hi"} end
   return Data.new(gen) end
+
+-- iter csv rows after header (typed by csv coercion)
+function m.body(file,    iter) --> fn
+  iter = l.csv(file); iter()
+  return iter end
 
 eg["--Sym"] = function(    sym)
   sym = Sym.new()

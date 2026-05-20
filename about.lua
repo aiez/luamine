@@ -1,3 +1,5 @@
+-- help options:
+--   tiny.cc/lull#file-about-lua
 -- about.lua - single source of all help text for the lull suite.
 -- Sections marked "## name" (options) and "## name eg" (eg docs).
 -- l.boot/l.help/l.settings parse this by file name. See style.md.

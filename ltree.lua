@@ -1,6 +1,8 @@
 #!/usr/bin/env lua
 -- conventions:
---   tiny.cc/lu#file-style-md
+--   tiny.cc/lull#file-style-md
+-- help options:
+--   tiny.cc/lull#file-about-lua
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 local l    = require"lib"
