@@ -60,10 +60,10 @@ check: ## luacheck all .lua files
 hist: ## paragraph line counts + cum%% (.lua, skip -- lines)
 	@cat *.lua | grep -v '^--' | \
 	  gawk 'BEGIN{RS="";FS="\n"} {d[NF]++; tot++} \
-	        END{n=asorti(d,k,"@ind_num_asc"); cum=0; \
-	            for(i=1;i<=n;i++){cum+=d[k[i]]; \
+	        END{n=asorti(d,k,"@ind_num_asc"); all=0; \
+	            for(i=1;i<=n;i++){all+=d[k[i]]; \
 	              s=""; for(j=0;j<d[k[i]];j++) s=s"#"; \
-	              printf "%3d %3d  %s\n", k[i], int(cum*100/tot), s}}'
+	              printf "%3d %3d  %s\n", k[i], int(all*100/tot), s}}'
 
 check-about: ## cross-check about.lua keys/egs vs code
 	@gawk '\
