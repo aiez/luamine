@@ -49,7 +49,8 @@ return [[
 
 ## lull
 # AI primitives: Num, Sym, Cols, dist, tree
---bins=3     bin count for Num:bin
+--bins=10    fine bin count for grow (prune then coarsens)
+--tol=0.1    prune: fuse bins within tol of parts' spread
 --leaf=8     stop recursion when #rows < leaf
 --p=2        default Minkowski exponent for dist
 --cap=2048   ftree row-sample size before build
@@ -62,7 +63,9 @@ return [[
 --Data       Data ctor + dxdy dist view + centroid
 --clone      Data:clone (fresh cols, keeps names)
 --distx      Minkowski dist over x cols
---cut        Sym/Num candidate split values
+--merge      combine two Sym/Num summaries
+--grow       bin rows once -> per-bin y-summaries
+--prune      fold adjacent similar bins to fixpoint
 --divides    split rows by (col,v)
 --cuts       best (col,v) by weighted spread of y
 --tree       supervised greedy bi-tree on y
