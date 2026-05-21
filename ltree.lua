@@ -12,56 +12,52 @@ local abs  = math.abs
 
 -- ## Mode -----------------------------------------------------
 
--- Mode = strategy bundle for one task type.
--- Fields: Sumr (split summary ctor), y (target fn factory),
--- new (scorer ctor), add (per-row scoring), show (rollup).
+-- Mre: regression scorer = mean relative error |yt-yp|/yt.
+-- Same :add(actual,predicted)+:show protocol as l.Confuse.
+local Mre = {}
+function Mre.new(file) return l.new(Mre, {file=file, errs={}}) end
+function Mre.add(i,yt,yp)
+  i.errs[1+#i.errs] = abs(yt-yp)/(yt+1E-32) end
+function Mre.show(i,    mu,sd) --> nil
+  mu,sd = l.welfords(i.errs)
+  print(("y-mre\tmu=%.3f\tsd=%.3f\tn=%d\tfile=%s"):format(
+        mu, sd, #i.errs, i.file)) end
+
+-- Mode = task strategy, 3 fields: y (target fn factory), Score
+-- (scorer class w/ :add(actual,predicted)+:show), guess (leaf
+-- prediction). Scoring/printing are generic over Score.
 local Mode = {}
 m.Mode = Mode
 
--- syms: classification; y = klass label; vote majority via Sym
-Mode.syms = {
-  Sumr = lu.Sym.new,
-  y    = function(data) return
-           function(r) return r[data.cols.klass.at] end end,
-  new  = function(file) return l.Confuse.new(file) end,
-  add  = function(s, r, root, data, y)
-           s:add(y(r),
-             lu.vote(lu.relevant(root,r), y, lu.Sym.new)) end,
-  show = function(s) s:show() end,
-}
+Mode.syms = {  -- classify: klass label, vote at leaf, confusion
+  y     = function(d) return
+            function(r) return r[d.cols.klass.at] end end,
+  Score = l.Confuse.new,
+  guess = function(root,d,r,y)
+            return lu.vote(lu.relevant(root,r), y, lu.Sym.new) end }
 
--- nums: regression; y = disty; predict via 1-NN at leaf
-Mode.nums = {
-  Sumr = lu.Num.new,
-  y    = function(data, the) return function(r)
-	      return lu.disty(data.cols,r,the.p) end end,
-  new  = function(file) return {file=file, errs={}} end,
-  add  = function(s, r, root, data, y, the,    knn,yt,yp)
-           knn = lu.near(data.cols, r, lu.relevant(root,r), the.p)
-           yt, yp = y(r), y(knn[1])
-           s.errs[1+#s.errs] = abs(yt - yp) / (yt + 1E-32) end,
-  show =
-    function(s,    mu,sd)
-      mu, sd = l.welfords(s.errs)
-      print(("y-mre\tmu=%.3f\tsd=%.3f\tn=%d\tfile=%s"):format(
-             mu, sd, #s.errs, s.file)) end,
-}
+Mode.nums = {  -- regress: disty target, 1-NN at leaf, mre
+  y     = function(d) return
+            function(r) return lu.disty(d.cols,r,the.p) end end,
+  Score = Mre.new,
+  guess = function(root,d,r,y) return
+            y(lu.near(d.cols,r,lu.relevant(root,r),the.p)[1]) end }
 
 -- ## run ------------------------------------------------------
 
 -- train on src, score over testSrc; src yields header+rows,
 -- testSrc yields data rows (no header).
 function m.run(the, src, testSrc, mode,
-               data,root,y,score,ls) --> nil
+               data,y,root,score,ls) --> nil
   mode  = mode or Mode[the.mode]
   data  = lu.Data.new(src)
-  y     = mode.y(data, the)
+  y     = mode.y(data)
   root  = data:ftree(the.leaf, the.p, the.cap)
   ls    = lu.leafStats(root)
   print(("# leaves=%d  leafMu=%.1f"):format(ls.n, ls:mid()))
-  score = mode.new(the.test or "")
-  for r in testSrc do mode.add(score, r, root, data, y, the) end
-  mode.show(score) end
+  score = mode.Score(the.test or "")
+  for r in testSrc do score:add(y(r), mode.guess(root,data,r,y)) end
+  score:show() end
 
 -- ## eg -------------------------------------------------------
 local eg = {}

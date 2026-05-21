@@ -57,8 +57,8 @@ check: ## luacheck all .lua files
 
 ## size functions ----------------------------------------------
 
-hist: ## paragraph line counts + cum%% (.lua, skip -- lines)
-	@cat *.lua | grep -v '^--' | \
+hist: ## paragraph line counts + cum%% (.lua, skip about + -- lines)
+	@cat $(filter-out about.lua,$(wildcard *.lua)) | grep -v '^--' | \
 	  gawk 'BEGIN{RS="";FS="\n"} {d[NF]++; tot++} \
 	        END{n=asorti(d,k,"@ind_num_asc"); all=0; \
 	            for(i=1;i<=n;i++){all+=d[k[i]]; \

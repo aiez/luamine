@@ -34,11 +34,6 @@ function Sym.mid(i) --> v
 function Sym.spread(i) --> qty
   return l.ent(i.has) end
 
--- unique vals as cut points
-function Sym.cut(i,rows,    u) --> u
-  u={}; for _,v in pairs(l.values(rows,i.at)) do u[v]=v end
-  return u end
-
 -- ## Num ------------------------------------------------------
 
 -- ctor for Num col (goal: + max, - min)
@@ -71,13 +66,6 @@ function Num.norm(i,v) --> qty
 -- bin index 0..bins-1 (or "?" passthrough)
 function Num.bin(i,v) --> v|qty
   return v=="?" and v or floor(the.bins * i:norm(v)) end
-
--- cut points = n-1 quantile boundaries (sorts values first)
-function Num.cut(i,rows,    t,u,step) --> tbl
-  t = l.sort(l.values(rows,i.at))
-  u,step = {}, #t / the.bins
-  for k=1,the.bins-1 do u[k]=t[floor(k*step)] end
-  return u end
 
 -- ## adds -----------------------------------------------------
 
@@ -144,11 +132,6 @@ function Data.dxdy(i,p) --> tbl
     x = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
     y = function(r)     return m.disty(i.cols,r,p)     end } end
 
--- supervised tree; default = regression (disty + Num).
-function Data.tree(i,y,Sumr,leaf,  p) --> tbl
-  return m.tree(i.cols, i.rows, leaf or the.leaf,
-                y or i:dxdy(p).y, Sumr or Num.new) end
-
 -- ## dist -----------------------------------------------------
 
 -- Minkowski dist over x cols
@@ -181,35 +164,42 @@ function m.near(cols,query,rows,  p) --> rows
 
 -- ## Splits ---------------------------------------------------
 
--- partition rows by (col,v); Sumr ctor (default Sym.new)
--- returns: ls,rs,lsum,rsum,op1,op2,v
-function m.divides(col,v,rows,y,Sumr,
-                   ls,rs,lsum,rsum,x,match)
-  Sumr  = Sumr or Sym.new
-  match = col.mu and function(x) return x <= v end
-                  or function(x) return x == v end
+-- per-col split candidates (fed to m.cuts).
+-- Sym: unique vals. Num: n-1 quantile boundaries (sorts first).
+function Sym.cut(i,rows,    u) --> u
+  u={}; for _,v in pairs(l.values(rows,i.at)) do u[v]=v end
+  return u end
+
+function Num.cut(i,rows,    t,u,step) --> tbl
+  t = l.sort(l.values(rows,i.at))
+  u,step = {}, #t / the.bins
+  for k=1,the.bins-1 do u[k]=t[floor(k*step)] end
+  return u end
+
+-- partition rows by (col,v) -> ls,rs + their y-summaries.
+-- test: Num x<=v (else right); Sym x==v (else right).
+function m.divides(col,v,rows,y,Sumr,    ls,rs,lsum,rsum,x,ok)
+  Sumr = Sumr or Sym.new
   ls,rs,lsum,rsum = {},{},Sumr(),Sumr()
   for _,r in ipairs(rows) do x=r[col.at]
     if x~="?" then
-      if match(x) then ls[1+#ls]=r; lsum:add(y(r))
-      else             rs[1+#rs]=r; rsum:add(y(r)) end end end
-  return ls,rs,lsum,rsum,
-         col.mu and "<=" or "==",
-         col.mu and ">"  or "~=", v end
+      ok = col.mu and x<=v or x==v
+      if ok then ls[1+#ls]=r; lsum:add(y(r))
+      else       rs[1+#rs]=r; rsum:add(y(r)) end end end
+  return ls,rs,lsum,rsum end
 
--- best (col,v) by spread of y; Sumr=Sym (class) or Num (regress)
-function m.cuts(cols,rows,y,Sumr,    --> best
-                best,score,ls,rs,lsum,rsum,op1,op2,s,nl,nr)
+-- best (col,v) minimizing weighted y-spread over a split.
+-- Sumr=Sym (classify) or Num (regress).
+function m.cuts(cols,rows,y,Sumr,
+                best,score,ls,rs,lsum,rsum,s,nl,nr) --> best|nil
   best,score = nil, math.huge
   for _,c in pairs(cols.x) do
     for _,v in pairs(c:cut(rows)) do
-      ls,rs,lsum,rsum,op1,op2 = m.divides(c,v,rows,y,Sumr)
+      ls,rs,lsum,rsum = m.divides(c,v,rows,y,Sumr)
       nl,nr = #ls,#rs
       if nl>0 and nr>0 then
         s = (nl*lsum:spread() + nr*rsum:spread()) / (nl+nr)
-        if s<score then
-          score = s
-          best = {col=c, v=v, op1=op1, op2=op2} end end end end
+        if s<score then score,best = s,{col=c,v=v} end end end end
   return best end
 
 -- ## Tree -----------------------------------------------------
@@ -225,6 +215,11 @@ function m.tree(cols,rows,leaf,y,Sumr,   best,ls,rs) --> tbl
         best.right = m.tree(cols,rs,leaf,y,Sumr)
         return best end end end
   return {rows=rows, leaf=true} end
+
+-- Data entry to m.tree; default y = disty (regression).
+function Data.tree(i,y,Sumr,leaf,  p) --> tbl
+  return m.tree(i.cols, i.rows, leaf or the.leaf,
+                y or i:dxdy(p).y, Sumr or Num.new) end
 
 -- pick 2 far poles (fastmap): rand -> far(rand) -> far(prev).
 -- d = a dxdy view (carries its own p).
@@ -281,13 +276,14 @@ function m.leafStats(node,fn,ls) --> num
        m.leafStats(node.right,fn,ls) end
   return ls end
 
--- print tree as if/else rules
-function m.show(node,pre) --> nil
+-- print tree as if/else rules; ops derived from col type
+function m.show(node,pre,    op) --> nil
   pre = pre or ""
   if node.leaf then print(pre.."#"..#node.rows); return end
-  print(pre..node.col.txt.." "..node.op1.." "..l.o(node.v))
+  op = node.col.mu and {"<=",">"} or {"==","~="}
+  print(pre..node.col.txt.." "..op[1].." "..l.o(node.v))
   m.show(node.left, pre.."| ")
-  print(pre..node.col.txt.." "..node.op2.." "..l.o(node.v))
+  print(pre..node.col.txt.." "..op[2].." "..l.o(node.v))
   m.show(node.right, pre.."| ") end
 
 -- ## eg -------------------------------------------------------
@@ -384,15 +380,14 @@ eg["--cut"] = function(    data,nums,syms)
     {"Sym b", syms.b, "b"},
     {"Sym c", syms.c, "c"}) end
 
-eg["--divides"] = function(    data,ls,rs,lsum,rsum,op1,op2)
+eg["--divides"] = function(    data,ls,rs,lsum,rsum)
   data = m.Data.new{{"X1","name"},
     {1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}}
-  ls,rs,lsum,rsum,op1,op2 =
+  ls,rs,lsum,rsum =
     m.divides(data.cols.x[1], 2.5, data.rows,
               function(r) return r[1] end)
   return l.chk(
     {"#ls", #ls, 2},  {"#rs", #rs, 3},
-    {"op1", op1, "<="}, {"op2", op2, ">"},
     {"lsum 1", lsum.has[1], 1},
     {"lsum 2", lsum.has[2], 1},
     {"rsum 3", rsum.has[3], 1}) end

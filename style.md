@@ -8,6 +8,10 @@ favor fragments + tables, max info/line.
 
 ## Philosophy
 - **COI** compose, not inherit
+- **LoB** (Locality of Behavior) a type's methods + the funcs
+  operating on it live together (wrapper next to its algorithm).
+  Exception: cross-type families group by op -- all `.new`
+  ctors, all `.add`/`adds` may cluster.
 - **SSOT** config from one help str
 - **BOB** funcs <=5 lines -- warn not mandatory
 - **BAIL** one-line guards
