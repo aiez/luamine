@@ -1,12 +1,16 @@
 -- help options:
 --   tiny.cc/lull#file-about-lua
 -- about.lua - single source of all help text for the lull suite.
--- Sections marked "## name" (options) and "## name eg" (eg docs).
--- l.boot/l.help/l.settings parse this by file name. See style.md.
+-- Sections: "## name" (a file's title `# ...` + options),
+--   "## name eg" (eg docs), "## all"/"## all eg" (shared),
+--   "## copyright" (banner). l.boot/l.help/l.settings parse it.
 -- Option line: [ -x ]  --longkey[=default]   description
 --   short -x only on the canonical train/test lines.
 --   lines with =default seed `the`; action lines (no =) do not.
 return [[
+## copyright
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+
 ## all
 -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
 -T  --test=~/gits/moot/optimize/misc/auto93.csv    test CSV (defaults to train)
@@ -20,6 +24,7 @@ return [[
 --the   dump the config table
 
 ## lib
+# library of useful lua functions
 --cliffs=0.195   Cliff's delta threshold
 --eps=0.35       Cohen's threshold (x sd)
 --ksconf=1.36    KS test threshold
@@ -43,6 +48,7 @@ return [[
 --gauss     1k sum-of-3 rand
 
 ## lull
+# AI primitives: Num, Sym, Cols, dist, tree
 --bins=10    bin count for Num:bin
 --leaf=8     stop recursion when #rows < leaf
 --p=2        default Minkowski exponent for dist
@@ -71,6 +77,7 @@ return [[
 --show       print tree as if/else rules
 
 ## ltree
+# tree learner (nums=regress, syms=classify)
 --bins=10    Num.bin count
 --leaf=8     stop recursion when #rows<leaf
 --p=2        Minkowski exponent
@@ -81,6 +88,7 @@ return [[
 --run   train, predict per mode, score stats
 
 ## lnn
+# k-nearest-neighbors (classify/regress)
 --k=5   num neighbors (skip self at [1])
 --p=2   Minkowski exponent
 
@@ -88,6 +96,7 @@ return [[
 --run   train, predict via majority vote, abcd
 
 ## lmeans
+# kmeans clustering (kmeans++ seed)
 --k=8   num clusters
 --p=2   Minkowski exponent
 
@@ -95,11 +104,13 @@ return [[
 --run   cluster rows; show centroids
 
 ## layes
+# naive bayes classify
 
 ## layes eg
 --run   train per-class, predict argmax, abcd
 
 ## lample
+# pick/synth a subset of rows
 --n=20            sample size
 --k=5             knn for smote/centralize
 --p=2             Minkowski exponent
@@ -109,6 +120,7 @@ return [[
 --run   print sampled rows
 
 ## lnomaly
+# anomaly / outlier detection
 --k=5     kth-neighbor dist as score
 --p=2     Minkowski exponent
 --q=0.95  quantile cutoff for outlier

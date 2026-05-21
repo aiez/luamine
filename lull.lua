@@ -73,7 +73,7 @@ function Num.bin(i,v) --> v|qty
 function m.adds(src,it,fn) --> it
   it = it or Num.new()
   if   type(src)=="function"
-  then for x in src do 
+  then for x in src do
          it:add(fn and fn(x) or x) end
   else for _,x in ipairs(src or {}) do
          it:add(fn and fn(x) or x) end end
@@ -171,10 +171,12 @@ function Sym.cut(i,rows,    u) --> u
   u={}; for _,v in pairs(l.values(rows,i.at)) do u[v]=v end
   return u end
 
-function Num.cut(i,rows,    t,u,step) --> tbl
+function Num.cut(i,rows,    t,u,seen,step,v) --> tbl
   t = l.sort(l.values(rows,i.at))
-  u,step = {}, #t / the.bins
-  for k=1,the.bins-1 do u[k]=t[floor(k*step)] end
+  u,seen,step = {}, {}, #t / the.bins
+  for k=1,the.bins-1 do
+    v = t[max(1, floor(k*step))]   -- clamp >=1 (few rows, many bins)
+    if not seen[v] then seen[v]=true; u[1+#u]=v end end  -- distinct
   return u end
 
 -- partition rows by (col,v) -> ls,rs + their y-summaries.
@@ -376,7 +378,7 @@ eg["--cut"] = function(    data,nums,syms)
   nums = data.cols.x[1]:cut(data.rows)
   syms = data.cols.x[2]:cut(data.rows)
   return l.chk(
-    {"Num #cuts", #nums, the.bins-1},
+    {"Num cuts distinct", l.o(nums), "{1, 2, 3, 4}"},
     {"Sym a", syms.a, "a"},
     {"Sym b", syms.b, "b"},
     {"Sym c", syms.c, "c"}) end

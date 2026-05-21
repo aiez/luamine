@@ -158,7 +158,6 @@ function m.topTier(dict,cmp,eps,cliffs,ksconf,
 -- Mre: regression scorer = mean relative error |yt-yp|/yt.
 -- Num-side twin of Confuse: same :add(actual,predicted)+:show.
 local Mre = {}
-m.Mre = Mre
 
 function Mre.new(file) --> mre
   return m.new(Mre, {file=file or "", errs={}}) end
@@ -173,7 +172,6 @@ function Mre.show(i,    mu,sd) --> nil
 
 -- confusion matrix builder; tracks t[want][got]=count, klass set
 local Confuse = {}
-m.Confuse = Confuse
 
 function Confuse.new(file) --> confuse
   return m.new(Confuse,
@@ -284,13 +282,18 @@ function m.aliases(about,    u) --> tbl
   for s,lng in about:gmatch"%-(%a)%s+%-%-(%w+)=" do u[s]=lng end
   return u end
 
--- print help for `name`: ## name, ## all, ## name eg, ## all eg
+-- indented flag/action lines of a section (skips title + blanks)
+function m.flags(about,name) --> nil
+  for line in (m.section(about,name).."\n"):gmatch"(.-)\n" do
+    if line:match"^%s*%-" then print("  "..line) end end end
+
+-- print help: "file: title", copyright, OPTIONS, ACTIONS
 function m.help(name,    a) --> nil
   a = m.about
-  print(m.section(a,name))
-  print(m.section(a,"all"))
-  print(m.section(a,name.." eg"))
-  print(m.section(a,"all eg")) end
+  print(name..".lua: "..(m.section(a,name):match"#%s*(.-)\n" or ""))
+  print(m.trim(m.section(a,"copyright")))
+  print("\nOPTIONS"); m.flags(a,name); m.flags(a,"all")
+  print("\nACTIONS"); m.flags(a,name.." eg"); m.flags(a,"all eg") end
 
 -- run one eg with seed reset + pcall; return err-msg or nil
 function m.run1(eg,the,    ok,flag,msg) --> str|nil
@@ -361,15 +364,19 @@ eg["--welford"] = function(    n,mu,m2)
 eg["--mode"] = function()
   return m.chk({"mode", m.mode{a=1,b=5,c=2}, "b"}) end
 
-eg["--sd"] = function()
+eg["--sd"] = function(    sd)
+  sd = select(2, m.welfords{1,3,5})
   return m.chk(
-    {"n<2", m.sd(1,99), 0},
-    {"sd",  abs(m.sd(5,10)-(10/4)^.5)<1E-9, true}) end
+    {"n<2 -> 0",      m.sd(1,99), 0},
+    {"sd of {1,3,5}", sd,         2}) end
 
 eg["--ent"] = function()
   return m.chk(
-    {"uniform4=2bits", abs(m.ent{a=1,b=1,c=1,d=1}-2)<1E-9, true},
-    {"single=0", m.ent{a=1}, 0}) end
+    {"uniform4=2bits",
+                 abs(m.ent{a=1,b=1,c=1,d=1}-2)<1E-9, true},
+    {"single=0", m.ent{a=1}, 0},
+    {"aaaabbc~1.379",                
+                 abs(m.ent{a=4,b=2,c=1}-1.3788)<1E-3, true}) end
 
 eg["--bisect"] = function(    t)
   t = {1,2,2,3,5,8}
@@ -400,6 +407,7 @@ eg["--same"] = function(    a,b,c,mk,th)
   c = {}; for i=1,50 do c[i]=rand()+5 end
   th = the.eps * m.pooledSd(a,b)
   return m.chk(
+    {"a~a", m.same(a,a,th,the.cliffs,the.ksconf), true},
     {"a~b", m.same(a,b,th,the.cliffs,the.ksconf), true},
     {"a~c", m.same(a,c,the.eps*m.pooledSd(a,c),
                    the.cliffs,the.ksconf), false},
@@ -466,5 +474,6 @@ eg["--gauss"] = function(    n,mu,m2,v)
     {"mu~0", abs(mu) < 0.1,             true},
     {"sd~1", abs(m.sd(n,m2) - 1) < 0.1, true}) end
 
+m.Mre, m.Confuse = Mre,Confuse
 m.boot(eg,b4,"lib")
 return m
