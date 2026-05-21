@@ -16,10 +16,26 @@ favor fragments + tables, max info/line.
 - **BOB** funcs <=5 lines -- warn not mandatory
 - **BAIL** one-line guards
 - **KISS** one func, one job
+- **DSL** when a pattern repeats, invent tiny notation + write
+  ONE interpreter. Keep the notation as data (string/table);
+  the engine stays small. See `## DSLs` below.
 - **ZIP** max logic/screen, min whitespace
 - **HINT** names = types
 - **ASCII only** (no `->`, `x` etc -- break a2ps PDF)
 - Indent 2, width <=65 everywhere; `local` all top funcs
+
+## DSLs (notation + one parser)
+Recurring shapes encoded as data, each read by one small engine:
+
+| notation | example | parser |
+|---|---|---|
+| **CSV header** = schema | `Clndrs Lbs- Mpg+ klass!` (Caps=Num, `X/-/+/!`=skip/min/max/klass) | `Cols.new` |
+| **about.lua** = help+config | `## lull` ... `--bins=10 desc`, `-t --train=... ` | `l.section`/`l.settings`/`l.help` |
+| **test cases** = triples | `{"mid", sym:mid(), "a"}` | `l.chk` |
+| **Makefile self-doc** | `target: ## desc`, `Var ?= v # for X` | `help` gawk |
+
+Spot the repetition -> minimal syntax -> single interpreter.
+Adding a row/col/test/flag = new data, no new code.
 
 ## Names (HINT)
 - `i` = self (every method; ctors don't take self)
