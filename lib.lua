@@ -5,7 +5,7 @@
 --   tiny.cc/lull#file-about-lua
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
-m.the    = the              -- the ONE shared config; files alias l.the
+m.the    = the              -- ONE shared config
 m.about  = require"about"    -- the ONE source of all help text
 local abs,floor,log,max,rand,seed =
         math.abs, math.floor, math.log,
@@ -235,10 +235,12 @@ function m.o2(s,x) --> x
   print(s.." =", m.o(x)); return x end
 
 -- varargs of {tag,got,want}; print each; return ok,fail-tag
+-- cases {tag,got,want[,tol]}: tol present = |got-want|<=tol (~).
 function m.chk(...) --> bool,str
   for _,c in ipairs{...} do
     m.o2(c[1], c[2])
-    if c[2] ~= c[3] then return false, c[1] end end
+    if not (c[4] and abs(c[2]-c[3])<=c[4] or c[2]==c[3]) then
+      return false, c[1] end end
   return true end
 
 -- expand leading ~ to $HOME
@@ -288,12 +290,14 @@ function m.flags(about,name) --> nil
     if line:match"^%s*%-" then print("  "..line) end end end
 
 -- print help: "file: title", copyright, OPTIONS, ACTIONS
-function m.help(name,    a) --> nil
+function m.help(name,    a,title) --> nil
   a = m.about
-  print(name..".lua: "..(m.section(a,name):match"#%s*(.-)\n" or ""))
+  title = m.section(a,name):match"#%s*(.-)\n" or ""
+  print(name..".lua: "..title)
   print(m.trim(m.section(a,"copyright")))
   print("\nOPTIONS"); m.flags(a,name); m.flags(a,"all")
-  print("\nACTIONS"); m.flags(a,name.." eg"); m.flags(a,"all eg") end
+  print("\nACTIONS")
+  m.flags(a,name.." eg"); m.flags(a,"all eg") end
 
 -- run one eg with seed reset + pcall; return err-msg or nil
 function m.run1(eg,the,    ok,flag,msg) --> str|nil
@@ -359,7 +363,7 @@ eg["--welford"] = function(    n,mu,m2)
   for _,v in ipairs{1,2,3,4,5} do
     n,mu,m2 = m.welford(v,n,mu,m2) end
   return m.chk({"n", n, 5}, {"mu", mu, 3},
-               {"sd", abs(m.sd(n,m2)-1.5811)<1E-3, true}) end
+               {"sd", m.sd(n,m2), 1.5811, 1E-3}) end
 
 eg["--mode"] = function()
   return m.chk({"mode", m.mode{a=1,b=5,c=2}, "b"}) end
@@ -372,11 +376,9 @@ eg["--sd"] = function(    sd)
 
 eg["--ent"] = function()
   return m.chk(
-    {"uniform4=2bits",
-                 abs(m.ent{a=1,b=1,c=1,d=1}-2)<1E-9, true},
-    {"single=0", m.ent{a=1}, 0},
-    {"aaaabbc~1.379",                
-                 abs(m.ent{a=4,b=2,c=1}-1.3788)<1E-3, true}) end
+    {"uniform4=2bits", m.ent{a=1,b=1,c=1,d=1}, 2,      1E-9},
+    {"single=0",       m.ent{a=1},             0},
+    {"aaaabbc~1.379",  m.ent{a=4,b=2,c=1},     1.3788, 1E-3}) end
 
 eg["--bisect"] = function(    t)
   t = {1,2,2,3,5,8}
@@ -394,11 +396,11 @@ eg["--ks"] = function()
     {"self",     m.ks({1,2,3,4,5},{1,2,3,4,5}), 0},
     {"disjoint", m.ks({1,2,3},{10,11,12}),      1}) end
 
-eg["--pooledSd"] = function()
+eg["--pooledSd"] = function(    s)
+  s = {1,2,3,4,5}
   return m.chk(
-    {"equal~sd", abs(m.pooledSd({1,2,3,4,5},{1,2,3,4,5})
-                     - 1.5811) < 1E-3, true},
-    {"zero", m.pooledSd({1,1,1},{9,9,9}), 0}) end
+    {"equal~sd", m.pooledSd(s,s),             1.5811, 1E-3},
+    {"zero",     m.pooledSd({1,1,1},{9,9,9}), 0}) end
 
 eg["--same"] = function(    a,b,c,mk,th)
   mk = function(    u) u={}
@@ -471,8 +473,8 @@ eg["--gauss"] = function(    n,mu,m2,v)
     v = 2*(rand()+rand()+rand()) - 3
     n,mu,m2 = m.welford(v,n,mu,m2) end
   return m.chk(
-    {"mu~0", abs(mu) < 0.1,             true},
-    {"sd~1", abs(m.sd(n,m2) - 1) < 0.1, true}) end
+    {"mu~0", mu,          0, 0.1},
+    {"sd~1", m.sd(n,m2),  1, 0.1}) end
 
 m.Mre, m.Confuse = Mre,Confuse
 m.boot(eg,b4,"lib")

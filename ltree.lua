@@ -22,14 +22,15 @@ Mode.syms = {  -- classify: klass label, vote at leaf, confusion
             function(r) return r[d.cols.klass.at] end end,
   Score = l.Confuse.new,
   guess = function(root,d,r,y)
-            return lu.vote(lu.relevant(root,r), y, lu.Sym.new) end }
+    return lu.vote(lu.relevant(root,r), y, lu.Sym.new) end }
 
 Mode.nums = {  -- regress: disty target, 1-NN at leaf, mre
   y     = function(d) return
             function(r) return lu.disty(d.cols,r,the.p) end end,
   Score = l.Mre.new,
-  guess = function(root,d,r,y) return
-            y(lu.near(d.cols,r,lu.relevant(root,r),the.p)[1]) end }
+  guess = function(root,d,r,y,    nn)
+    nn = lu.near(d.cols, r, lu.relevant(root,r), the.p)
+    return y(nn[1]) end }
 
 -- ## run ------------------------------------------------------
 
@@ -44,7 +45,8 @@ function m.run(the, src, testSrc, mode,
   ls    = lu.leafStats(root)
   print(("# leaves=%d  leafMu=%.1f"):format(ls.n, ls:mid()))
   score = mode.Score(the.test or "")
-  for r in testSrc do score:add(y(r), mode.guess(root,data,r,y)) end
+  for r in testSrc do
+    score:add(y(r), mode.guess(root,data,r,y)) end
   score:show() end
 
 -- ## eg -------------------------------------------------------

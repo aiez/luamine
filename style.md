@@ -61,11 +61,11 @@ Adding a row/col/test/flag = new data, no new code.
 function ent(t,    e,N) --> qty
 ```
 
-**Long return list**: put on its own comment line above:
+**Long arg/local list**: wrap; return type on the sig's last line:
 ```lua
--- partition rows; returns ls,rs,lsum,rsum,op1,op2,v
-function divides(col,v,rows,y,Sumr,
-                 ls,rs,lsum,rsum,x,match)
+-- best (col,v) minimizing weighted y-spread over a split
+function cuts(cols,rows,y,Sumr,
+              best,score,ls,rs,lsum,rsum,s,nl,nr) --> best|nil
 ```
 
 **Type vocab**: `tbl`/`qty`/`bool`/`str`/`v`/`fn`/`nil` +
@@ -82,6 +82,8 @@ function Sym.mid(i)      return ... end       -- :mid
 - ctor `.new` returns instance via `l.new(mt, t)`
 - methods take `i` as first arg -> callable as `sym:add(v)`
 - group by lifecycle: ctor -> update -> query
+- exports grouped before `l.boot` (`m.Sym,m.Num,... = Sym,Num,...`)
+  so they exist when egs run
 
 ## File skeleton
 ```lua
@@ -151,7 +153,7 @@ eg["--Sym"] = function(    sym)
 - Each case: `{tag, got, want}` triple
 - `l.chk` prints each `tag = got` then asserts `got==want`
 - First-fail returns `(false, tag)`; pass returns `true`
-- Print-only egs (`m.show(root)`): end with `return true`
+- Print-only egs (`m.show(root, cols)`): end with `return true`
 - Single-eg run: silent on pass, "FAIL ..." on fail
 - `--all`: prints `-- name` per eg, summary + fail list
 

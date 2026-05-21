@@ -49,7 +49,7 @@ return [[
 
 ## lull
 # AI primitives: Num, Sym, Cols, dist, tree
---bins=10    bin count for Num:bin
+--bins=3     bin count for Num:bin
 --leaf=8     stop recursion when #rows < leaf
 --p=2        default Minkowski exponent for dist
 --cap=2048   ftree row-sample size before build

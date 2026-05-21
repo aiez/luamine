@@ -171,12 +171,11 @@ function Sym.cut(i,rows,    u) --> u
   u={}; for _,v in pairs(l.values(rows,i.at)) do u[v]=v end
   return u end
 
-function Num.cut(i,rows,    t,u,seen,step,v) --> tbl
+function Num.cut(i,rows,    t,u,step) --> tbl
   t = l.sort(l.values(rows,i.at))
-  u,seen,step = {}, {}, #t / the.bins
-  for k=1,the.bins-1 do
-    v = t[max(1, floor(k*step))]   -- clamp >=1 (few rows, many bins)
-    if not seen[v] then seen[v]=true; u[1+#u]=v end end  -- distinct
+  u,step = {}, max(1, floor(#t/the.bins))   -- int >=1: no /0
+  for n,v in ipairs(t) do
+    if n % step == 0 then u[v]=v end end    -- every step-th val
   return u end
 
 -- partition rows by (col,v) -> ls,rs + their y-summaries.
@@ -202,7 +201,7 @@ function m.cuts(cols,rows,y,Sumr,
       nl,nr = #ls,#rs
       if nl>0 and nr>0 then
         s = (nl*lsum:spread() + nr*rsum:spread()) / (nl+nr)
-        if s<score then score,best = s,{col=c,v=v} end end end end
+        if s<score then score,best=s,{col=c,v=v} end end end end
   return best end
 
 -- ## Tree -----------------------------------------------------
@@ -214,6 +213,7 @@ function m.tree(cols,rows,leaf,y,Sumr,   best,ls,rs) --> tbl
     if best then
       ls,rs = m.divides(best.col,best.v,rows,y,Sumr)
       if #ls>=leaf and #rs>=leaf then
+        best.rows  = rows      -- keep rows on internal nodes too
         best.left  = m.tree(cols,ls,leaf,y,Sumr)
         best.right = m.tree(cols,rs,leaf,y,Sumr)
         return best end end end
@@ -279,28 +279,48 @@ function m.leafStats(node,fn,ls) --> num
        m.leafStats(node.right,fn,ls) end
   return ls end
 
--- print tree as if/else rules; ops derived from col type
-function m.show(node,pre,    op) --> nil
-  pre = pre or ""
-  if node.leaf then print(pre.."#"..#node.rows); return end
-  op = node.col.mu and {"<=",">"} or {"==","~="}
-  print(pre..node.col.txt.." "..op[1].." "..l.o(node.v))
-  m.show(node.left, pre.."| ")
-  print(pre..node.col.txt.." "..op[2].." "..l.o(node.v))
-  m.show(node.right, pre.."| ") end
+-- y-summary of rows: klass mode (classify) | mean disty (regress)
+function m.ymid(cols,rows,    yk) --> v
+  if cols.klass
+  then yk = function(r) return r[cols.klass.at] end
+       return m.adds(rows, Sym.new(), yk):mid()
+  else yk = function(r) return m.disty(cols,r) end
+       return m.adds(rows, Num.new(), yk):mid() end end
+
+-- the y-column label: klass name (classify) or goal names (regress)
+function m.ylabel(cols,    f) --> str
+  if cols.klass then return cols.klass.txt end
+  f = function(c) return c.txt end
+  return table.concat(l.map(cols.y, f), " ") end
+
+-- print tree: aligned n,y cols, then indent + rule. y-col headed
+-- by its real name(s). 1st data row = whole data. indent=depth-1.
+function m.show(node,cols,depth,op,    o,lab,w) --> nil
+  depth = depth or 0
+  lab = m.ylabel(cols); w = max(5,#lab)
+  if depth==0 then
+    print(("%4s %-"..w.."s %s"):format("n",lab,"tree")) end
+  print(("%4d %-"..w.."s %s%s"):format(#node.rows,
+        l.o(m.ymid(cols,node.rows)), ("|  "):rep(max(0,depth-1)),
+        op or "."))
+  if not node.leaf then
+    o = node.col.mu and {"<=",">"} or {"==","~="}
+    m.show(node.left,  cols, depth+1,
+           node.col.txt.." "..o[1].." "..l.o(node.v))
+    m.show(node.right, cols, depth+1,
+           node.col.txt.." "..o[2].." "..l.o(node.v)) end end
 
 -- ## eg -------------------------------------------------------
 local eg = {}
 
 -- build 64 random rows w/ diagonal label for tree egs
 local function mock64(    n,gen) --> data
-  n = 0
   gen = function(    a,b)
-    n = n + 1
-    if n==1     then return {"X1","X2","class!"} end
-    if n > 65   then return nil end
-    a,b = rand(),rand()
-    return {a, b, a+b<1 and "lo" or "hi"} end
+    n = (n or 0) + 1
+    if n==1     then return {"X1","X2","class!"} end  -- header
+    if n <= 65  then                              -- 64 data rows
+      a,b = rand(),rand()
+      return {a, b, a+b<1 and "lo" or "hi"} end end
   return Data.new(gen) end
 
 -- iter csv rows after header (typed by csv coercion)
@@ -321,7 +341,7 @@ eg["--Num"] = function(    num,b)
   b = num:bin(3)
   return l.chk(
     {"mid", num:mid(), 3},
-    {"sd~1.58", abs(num:spread()-1.5811)<1E-3, true},
+    {"sd~1.58", num:spread(), 1.5811, 1E-3},
     {"? skip", num:add("?"), "?"},
     {"n=5", num.n, 5},
     {"bin range", b>=0 and b<=the.bins, true}) end
@@ -378,7 +398,7 @@ eg["--cut"] = function(    data,nums,syms)
   nums = data.cols.x[1]:cut(data.rows)
   syms = data.cols.x[2]:cut(data.rows)
   return l.chk(
-    {"Num cuts distinct", l.o(nums), "{1, 2, 3, 4}"},
+    {"Num cuts distinct", l.o(nums), "{1, 2, 3, 4, 5}"},
     {"Sym a", syms.a, "a"},
     {"Sym b", syms.b, "b"},
     {"Sym c", syms.c, "c"}) end
@@ -395,21 +415,25 @@ eg["--divides"] = function(    data,ls,rs,lsum,rsum)
     {"lsum 2", lsum.has[2], 1},
     {"rsum 3", rsum.has[3], 1}) end
 
-eg["--cuts"] = function(    data,rows,best,y)
-  rows = {{"X1","X2","class!"}}
-  for _=1,40 do rows[1+#rows] =
-    {rand(), rand(), rand() < 0.5 and "a" or "b"} end
+eg["--cuts"] = function(    data,rows,best,v,y)
+  -- X1 drives class (split at 67); X2..X4 noise. cuts must find X1.
+  rows = {{"X1","X2","X3","X4","class!"}}
+  for _=1,1000 do
+    v = floor(100*rand())
+    l.push(rows, {v,rand(),rand(),rand(), v>67 and "a" or "b"})
+  end
   data = m.Data.new(rows)
-  y = function(r) return r[3] end
+  y    = function(r) return r[#r] end
   best = m.cuts(data.cols, data.rows, y)
   return l.chk(
-    {"col txt", type(best.col.txt), "string"},
-    {"has v",   best.v~=nil, true}) end
+    {"finds X1", best.col.txt, "X1"},
+    {"cut ~67",  best.v,       67, 5}) end
 
 eg["--tree"] = function(    data,root,count,y)
   data = mock64()
   y = function(r) return r[3] end
   root = data:tree(y, Sym.new, the.leaf)
+  m.show(root, data.cols)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
   return l.chk({"#rows", count(root), 64}) end
@@ -426,7 +450,7 @@ eg["--show"] = function(    data,root,y)
   data = mock64()
   y = function(r) return r[3] end
   root = data:tree(y, Sym.new, the.leaf)
-  m.show(root); return true end
+  m.show(root, data.cols); return true end
 
 eg["--poles"] = function(    data,a,b)
   data = mock64()
