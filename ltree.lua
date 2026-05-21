@@ -5,23 +5,11 @@
 --   tiny.cc/lull#file-about-lua
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
-local l    = require"lib"
+local l   = require"lib"
 local the = l.the
-local lu = require"lull"
-local abs  = math.abs
+local lu  = require"lull"
 
 -- ## Mode -----------------------------------------------------
-
--- Mre: regression scorer = mean relative error |yt-yp|/yt.
--- Same :add(actual,predicted)+:show protocol as l.Confuse.
-local Mre = {}
-function Mre.new(file) return l.new(Mre, {file=file, errs={}}) end
-function Mre.add(i,yt,yp)
-  i.errs[1+#i.errs] = abs(yt-yp)/(yt+1E-32) end
-function Mre.show(i,    mu,sd) --> nil
-  mu,sd = l.welfords(i.errs)
-  print(("y-mre\tmu=%.3f\tsd=%.3f\tn=%d\tfile=%s"):format(
-        mu, sd, #i.errs, i.file)) end
 
 -- Mode = task strategy, 3 fields: y (target fn factory), Score
 -- (scorer class w/ :add(actual,predicted)+:show), guess (leaf
@@ -39,7 +27,7 @@ Mode.syms = {  -- classify: klass label, vote at leaf, confusion
 Mode.nums = {  -- regress: disty target, 1-NN at leaf, mre
   y     = function(d) return
             function(r) return lu.disty(d.cols,r,the.p) end end,
-  Score = Mre.new,
+  Score = l.Mre.new,
   guess = function(root,d,r,y) return
             y(lu.near(d.cols,r,lu.relevant(root,r),the.p)[1]) end }
 

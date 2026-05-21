@@ -153,7 +153,23 @@ function m.topTier(dict,cmp,eps,cliffs,ksconf,
     out[names[i]] = (m.welfords(cand)) end
   return out end
 
--- ## Confuse -------------------------------------------------
+-- ## scorers (Confuse=classify, Mre=regress) -----------------
+
+-- Mre: regression scorer = mean relative error |yt-yp|/yt.
+-- Num-side twin of Confuse: same :add(actual,predicted)+:show.
+local Mre = {}
+m.Mre = Mre
+
+function Mre.new(file) --> mre
+  return m.new(Mre, {file=file or "", errs={}}) end
+
+function Mre.add(i,yt,yp) --> nil
+  i.errs[1+#i.errs] = abs(yt-yp)/(yt+1E-32) end
+
+function Mre.show(i,    mu,sd) --> nil
+  mu,sd = m.welfords(i.errs)
+  print(("y-mre\tmu=%.3f\tsd=%.3f\tn=%d\tfile=%s"):format(
+        mu, sd, #i.errs, i.file)) end
 
 -- confusion matrix builder; tracks t[want][got]=count, klass set
 local Confuse = {}
@@ -258,7 +274,7 @@ function m.section(about,name,    pat) --> str
 function m.settings(about,name,    body) --> the
   for _,s in ipairs{"all",name} do
     body = m.section(about,s)
-    for k,v in body:gmatch"%-%-(%w+)=(%S+)" do 
+    for k,v in body:gmatch"%-%-(%w+)=(%S+)" do
       the[k]=m.thing(v) end end
   return the end
 

@@ -72,10 +72,11 @@ function Num.bin(i,v) --> v|qty
 -- fold src (list OR iterator-fn) into accumulator; fn maps item.
 function m.adds(src,it,fn) --> it
   it = it or Num.new()
-  if type(src)=="function"
-  then for x in src do it:add(fn and fn(x) or x) end
+  if   type(src)=="function"
+  then for x in src do 
+         it:add(fn and fn(x) or x) end
   else for _,x in ipairs(src or {}) do
-           it:add(fn and fn(x) or x) end end
+         it:add(fn and fn(x) or x) end end
   return it end
 
 -- ## Cols -----------------------------------------------------
