@@ -63,7 +63,7 @@ return [[
 --Data       Data ctor + dxdy dist view + centroid
 --clone      Data:clone (fresh cols, keeps names)
 --distx      Minkowski dist over x cols
---merge      combine two Sym/Num summaries
+--merge      Sym/Num summary +/- (merge/un-merge)
 --grow       bin rows once -> per-bin y-summaries
 --prune      fold adjacent similar bins to fixpoint
 --divides    split rows by (col,v)
