@@ -23,10 +23,6 @@ function Sym.add(i,v,    w) --> nil
   w = w or 1
   i.n, i.has[v] = i.n + w, w + (i.has[v] or 0) end
 
--- identity bin (Sym vals already discrete)
-function Sym.bin(i,v) --> v
-  return v end
-
 -- mode = mid
 function Sym.mid(i) --> v
   return l.mode(i.has) end
@@ -90,10 +86,6 @@ function Num.norm(i,v) --> qty
   if v=="?" then return v end
   v = (v - i.mu) / (i:spread() + 1E-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
-
--- bin index 0..bins-1 (or "?" passthrough)
-function Num.bin(i,v) --> v|qty
-  return v=="?" and v or floor(the.bins * i:norm(v)) end
 
 -- ## adds -----------------------------------------------------
 
@@ -193,6 +185,12 @@ function m.near(cols,query,rows,  p) --> rows
 
 -- ## Splits ---------------------------------------------------
 
+-- bin: value -> grow's bin key. Sym discrete (identity); Num
+-- buckets 0..bins-1 via sigmoid norm. "?" passes through.
+function Sym.bin(i,v) return v end  --> v
+function Num.bin(i,v) --> v|qty
+  return v=="?" and v or floor(the.bins * i:norm(v)) end
+
 -- grow: ONE pass over rows (no sort), drop each x into a bin
 -- (Sym=val, Num=range via :bin); each keeps a y-summary. ->
 -- bins sorted by key {key,hi,ysum}; hi=max raw x in bin.
@@ -204,42 +202,38 @@ function m.grow(c,rows,y,Sumr,    bin,arr,x,k,b) --> bins
       b.ysum:add(y(r))
       if x>b.hi then b.hi=x end end end
   arr={}; for _,v in pairs(bin) do l.push(arr,v) end
-  return l.sort(arr,function(p,q) return p.key<q.key end) end
+  return l.sort(arr, l.lt"key") end
 
 -- expected (n-weighted) spread of two summaries
 local function expect(ls,rs) --> qty
   return (ls.n*ls:spread()+rs.n*rs:spread()) / (ls.n+rs.n) end
 
--- fuse adjacent bins if pooling y barely raises spread (bins
--- ~same); nil = keep apart. b = upper bin, carry its key/hi.
-local function fuse(a,b,    ab) --> bin|nil
-  ab = a.ysum + b.ysum
-  if ab:spread() <= expect(a.ysum, b.ysum)*(1+the.tol)
-  then return {key=b.key, hi=b.hi, ysum=ab} end end
-
--- prune: fold adjacent similar bins -> natural breakpoints.
-function m.prune(bins,    now,j,a,b,c) --> bins
+-- prune (Num bins only; ordered): fold an adjacent pair when
+-- pooling barely raises y-spread (~same) -> natural breakpoints.
+-- fused bin carries upper key/hi, so divides' x<=v still holds.
+function m.prune(bins,    now,j,a,b,ab) --> bins
   now,j = {},1
   while j<=#bins do
     a,b = bins[j], bins[j+1]
-    c = b and fuse(a,b)
-    if c then a=c; j=j+1 end
+    if b then ab = a.ysum + b.ysum
+      if ab:spread() <= expect(a.ysum,b.ysum)*(1+the.tol) then
+        a = {key=b.key, hi=b.hi, ysum=ab}
+        j=j+1 end end
     l.push(now,a); j=j+1 end
   return #now==#bins and now or m.prune(now) end
 
--- grand total = sum of all bin summaries
-local function total(bins,    s) --> sum
+-- bins2bin: sum bin summaries 1..stop into one (default = all)
+local function bins2bin(bins,stop,    s) --> sum
   s = bins[1].ysum
-  for j=2,#bins do s = s + bins[j].ysum end
+  for j=2,stop or #bins do s = s + bins[j].ysum end
   return s end
 
--- split candidates {v,ls}; right side = total-ls. Num: prefix
--- sums, cut after each bin (v=bin.hi, test x<=v).
-function Num.splits(i,bins,    u,ls) --> tbl
+-- split candidates {v,ls}; right side = total-ls. Num: cut after
+-- bin j, left = prefix bins2bin(bins,j); v=bin.hi (test x<=v).
+function Num.splits(i,bins,    u) --> tbl
   u={}
   for j=1,#bins-1 do
-    ls = ls and ls+bins[j].ysum or bins[j].ysum
-    u[1+#u] = {v=bins[j].hi, ls=ls} end
+    u[1+#u] = {v=bins[j].hi, ls=bins2bin(bins,j)} end
   return u end
 
 -- Sym: each bin alone, one-vs-rest (v=bin.key, x==v).
@@ -248,14 +242,15 @@ function Sym.splits(i,bins,    u) --> tbl
   for _,b in ipairs(bins) do u[1+#u] = {v=b.key, ls=b.ysum} end
   return u end
 
--- best (col,v) min weighted y-spread: grow+prune each x-col,
--- score its :splits (left vs total-left). No rescan, no sort.
+-- best (col,v) min weighted y-spread: grow each x-col (prune if
+-- Num), score its :splits (left vs total-left). No rescan/sort.
 function m.cuts(cols,rows,y,Sumr,
                 best,score,bins,tot,s) --> best|nil
   best,score,Sumr = nil, math.huge, Sumr or Sym.new
   for _,c in ipairs(cols.x) do
-    bins = m.prune(m.grow(c,rows,y,Sumr))
-    if #bins>1 then tot = total(bins)
+    bins = m.grow(c,rows,y,Sumr)
+    if c.mu then bins = m.prune(bins) end   -- ordered bins only
+    if #bins>1 then tot = bins2bin(bins)
       for _,sp in ipairs(c:splits(bins)) do
         s = expect(sp.ls, tot - sp.ls)
         if s<score then best,score={col=c,v=sp.v},s end
