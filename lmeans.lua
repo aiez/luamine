@@ -17,7 +17,7 @@ local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 -- API SKETCH:
 --   m.seed(cols,rows,k,p)    --> centroids (kmeans++ D^2 trick)
---     -- first random; next weighted by dist^2 to nearest centroid
+--     -- first random; next weighted by dist^2 to nearest
 --     -- = lull.near(cols, row, centroids, p)[1] dist squared
 --   m.assign(cols,rows,cents,p) --> tbl of clusters
 --     -- each row -> lull.near(cols, row, centroids, p)[1]

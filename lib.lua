@@ -337,7 +337,8 @@ local SHORTS = {t="train", T="test"}
 function m.main(eg,b4,name,help,    a,n,txt,key,err) --> nil
   a,n = _G.arg, 1
   while n <= #a do txt = a[n]
-    if     txt=="-h" or txt=="--help" then m.help(name,help); return
+    if     txt=="-h" or txt=="--help"
+    then   m.help(name,help); return
     elseif txt=="--the" then m.o2("the",the); n=n+1
     elseif txt=="--all" then m.runAll(eg,the); n=n+1
     elseif eg[txt] then

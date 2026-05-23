@@ -163,7 +163,7 @@ function Cols.mid(i) --> row
 
 -- ## Data -----------------------------------------------------
 
--- ctor: src is iterator-fn OR list-of-lists (header=[1], rows=[2..])
+-- ctor: src = iter-fn OR list-of-lists ([1]=hdr, [2..]=rows)
 local Data = {}
 
 function Data.new(src) --> data
@@ -372,7 +372,7 @@ function m.leafStats(node,fn,ls) --> num
        m.leafStats(node.right,fn,ls) end
   return ls end
 
--- y-summary of rows: klass mode (classify) | mean disty (regress)
+-- y-summary: klass mode (classify) | mean disty (regress)
 function m.ymid(cols,rows,    yk) --> v
   if cols.klass
   then yk = function(r) return r[cols.klass.at] end
@@ -380,14 +380,14 @@ function m.ymid(cols,rows,    yk) --> v
   else yk = function(r) return m.disty(cols,r) end
        return m.adds(rows, Num.new(), yk):mid() end end
 
--- the y-column label: klass name (classify) or goal names (regress)
+-- y-col label: klass name (classify) or goal names (regress)
 function m.ylabel(cols,    f) --> str
   if cols.klass then return cols.klass.txt end
   f = function(c) return c.txt end
   return table.concat(l.map(cols.y, f), " ") end
 
 -- print tree: aligned n,y cols, then indent + rule. y-col headed
--- by its real name(s). 1st data row = whole data. indent=depth-1.
+-- by its real name(s). 1st row = whole data. indent=depth-1.
 function m.show(node,cols,depth,op,    o,lab,w) --> nil
   depth = depth or 0
   lab = m.ylabel(cols); w = max(5,#lab)

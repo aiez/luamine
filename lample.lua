@@ -22,11 +22,11 @@ local m = {}
 --   diverse(cols,rows,n,p) FFT: first rand; next=row maxing
 --                          near(cols,row,picked,p)[1] dist.
 --   centralize(cols,rows,k,p)
---                          cluster (lmeans), 1 row/cluster (centroid).
+--                          cluster (lmeans), 1 row/cluster.
 --                          Compresses N rows -> k rows.
 --   smote(cols,rows,n,k,p) synth: interpolate row with rand pick
 --                          from slice(near(...), 2, k+1).
--- TESTS (Makefile-driven): sample -> lnn/ltree, compare acc/RMSE.
+-- TESTS (Makefile-driven): sample->lnn/ltree, cmp acc/RMSE.
 --   smote should beat random on imbalanced.
 --   diverse should beat random on small budget.
 -- DEPENDS: lull.near, lull.distx, lmeans.lua (for centralize)
