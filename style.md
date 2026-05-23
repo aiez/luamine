@@ -16,6 +16,8 @@ favor fragments + tables, max info/line.
 - **BOB** funcs <=5 lines -- warn not mandatory
 - **BAIL** one-line guards
 - **KISS** one func, one job
+- **R3** rule of three: don't wrap until 3rd use; 1-2 = inline
+  (egs don't count as "real" uses)
 - **DSL** when a pattern repeats, invent tiny notation + write
   ONE interpreter. Keep the notation as data (string/table);
   the engine stays small. See `## DSLs` below.

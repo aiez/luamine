@@ -30,7 +30,6 @@ local help = [[
   --ftree      fastmap-symbolic bi-tree
   --poles      pick 2 far rows via fastmap
   --relevant   descend tree to leaf
-  --vote       Klass-summary of rows
   --near       rows sorted by dist to query (k-NN)
   --disty      distance to ideal over y goals
   --body       iter csv rows (skip header)
@@ -228,15 +227,14 @@ function Num.bin(i,v) --> v|qty
 -- grow: ONE pass over rows (no sort), drop each x into a bin
 -- (Sym=val, Num=range via :bin); each keeps a y-summary. ->
 -- bins sorted by key {key,hi,ysum}; hi=max raw x in bin.
-function m.cutsGrow(c,rows,y,Sumr,    bin,arr,x,k,b) --> bins
+function m.cutsGrow(c,rows,y,Sumr,    bin,x,k,b) --> bins
   bin,Sumr = {}, Sumr or Sym.new
   for _,r in ipairs(rows) do x=r[c.at]
     if x~="?" then k=c:bin(x)
       b = bin[k] or {key=k,hi=x,ysum=Sumr()}; bin[k]=b
       b.ysum:add(y(r))
       if x>b.hi then b.hi=x end end end
-  arr={}; for _,v in pairs(bin) do l.push(arr,v) end
-  return l.sort(arr, l.lt"key") end
+  return l.sort(l.list(bin), l.lt"key") end
 
 -- expected (n-weighted) spread of two summaries
 local function expect(ls,rs) --> qty
@@ -350,18 +348,14 @@ function Data.ftree(i,leaf,p,cap,    d) --> tbl
       y = function(r) return d.x(r,a) - d.x(r,b) end
       return y, Num.new end) end
 
--- descend tree until leaf; return that leaf's rows
-function m.relevant(node,row,    x,go) --> rows
+-- descend tree until leaf; "?" imputed via col:mid()
+function m.relevant(node,row,    x,c) --> rows
   while not node.leaf do
-    x = row[node.col.at]
-    if x=="?" then return node.rows end
-    go = node.col.mu and x <= node.v or x == node.v
-    node = go and node.left or node.right end
+    c = node.col; x = row[c.at]
+    if x=="?" then x = c:mid() end
+    node = (c.mu and x<=node.v or x==node.v)
+           and node.left or node.right end
   return node.rows end
-
--- Klass-summary of rows via klass(row); return Klass:mid()
-function m.vote(rows,klass,Klass) --> v
-  return m.adds(rows, Klass(), klass):mid() end
 
 -- per-leaf fn folded into Num (default = leaf size).
 function m.leafStats(node,fn,ls) --> num
@@ -576,13 +570,6 @@ eg["--ftree"] = function(    data,root,count)
                       return count(n.left) + count(n.right) end
   return l.chk({"#rows", count(root), 64},
                {"is tree", root.col~=nil or root.leaf, true}) end
-
-eg["--vote"] = function(    rows,sy,nu)
-  rows = {{1,"a"},{2,"a"},{3,"b"},{4,"a"},{5,"c"}}
-  sy = m.vote(rows, function(r) return r[2] end, Sym.new)
-  nu = m.vote(rows, function(r) return r[1] end, Num.new)
-  return l.chk({"Sym mode", sy, "a"},
-               {"Num mean", nu, 3}) end
 
 eg["--near"] = function(    data,sorted)
   data = m.Data.new{{"X1","X2"},{1,1},{5,5},{9,9}}

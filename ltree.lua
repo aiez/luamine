@@ -35,7 +35,8 @@ Mode.syms = {  -- classify: klass label, vote at leaf, confusion
             function(r) return r[d.cols.klass.at] end end,
   Score = l.Confuse.new,
   guess = function(root,d,r,y)
-    return lu.vote(lu.relevant(root,r), y, lu.Sym.new) end }
+    return lu.adds(lu.relevant(root,r),
+                   lu.Sym.new(), y):mid() end }
 
 Mode.nums = {  -- regress: disty target, 1-NN at leaf, mre
   y     = function(d) return

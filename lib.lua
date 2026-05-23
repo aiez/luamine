@@ -13,6 +13,7 @@ local help = [[
       --ksconf=1.36    KS test threshold
 ## egs
   --sort      sort asc/desc
+  --list      dict values -> list
   --welford   online n,mu,m2
   --mode      mode of dict
   --sd        stdev from n,m2
@@ -57,6 +58,10 @@ function m.map(t,fn,    u) --> u
 -- key+val map over dict -> new list
 function m.kap(t,fn,    u) --> u
   u={}; for k,v in pairs(t) do u[1+#u]=fn(k,v) end; return u end
+
+-- dict values as list
+function m.list(t,    u) --> u
+  u={}; for _,v in pairs(t) do u[1+#u]=v end; return u end
 
 -- col values at index `at`, skipping "?" -> new list
 function m.values(rows,at) --> u
@@ -373,6 +378,12 @@ eg["--sort"] = function(    a,d)
   d = m.sort({1,2,3}, function(x,y) return x>y end)
   return m.chk({"asc",  a[1], 1},
                {"desc", d[1], 3}) end
+
+eg["--list"] = function(    u)
+  u = m.sort(m.list{a=1,b=2,c=3})
+  return m.chk({"#",  #u,   3},
+               {"min", u[1], 1},
+               {"max", u[3], 3}) end
 
 eg["--welford"] = function(    n,mu,m2)
   n,mu,m2 = 0,0,0
