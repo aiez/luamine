@@ -64,8 +64,8 @@ function ent(t,    e,N) --> qty
 **Long arg/local list**: wrap; return type on the sig's last line:
 ```lua
 -- best (col,v) minimizing weighted y-spread over a split
-function cuts(cols,rows,y,Sumr,
-              best,score,ls,rs,lsum,rsum,s,nl,nr) --> best|nil
+function m.cutsBest(cols,rows,y,Sumr,
+                    best,score,bins,tot,s) --> best|nil
 ```
 
 **Type vocab**: `tbl`/`qty`/`bool`/`str`/`v`/`fn`/`nil` +
