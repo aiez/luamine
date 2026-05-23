@@ -1,8 +1,18 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# kmeans clustering (kmeans++ seed)
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1     RNG seed
+  --k=8   num clusters
+  --p=2   Minkowski exponent
+## egs
+  --run   cluster rows; show centroids
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 -- API SKETCH:
@@ -26,5 +36,5 @@ function m.run(the) --> nil
 local eg = {}
 eg["--run"] = function() m.run(the); return true end
 
-l.boot(eg,b4,"lmeans")
+l.boot(eg,b4,"lmeans",help)
 return m

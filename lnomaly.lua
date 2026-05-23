@@ -1,8 +1,19 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# anomaly / outlier detection
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1     RNG seed
+  --k=5     kth-neighbor dist as score
+  --p=2     Minkowski exponent
+  --q=0.95  quantile cutoff for outlier
+## egs
+  --run   score rows, flag those > q-quantile
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 -- API SKETCH:
@@ -25,5 +36,5 @@ function m.run(the) --> nil
 local eg = {}
 eg["--run"] = function() m.run(the); return true end
 
-l.boot(eg,b4,"lnomaly")
+l.boot(eg,b4,"lnomaly",help)
 return m

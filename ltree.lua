@@ -1,8 +1,21 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# tree learner (nums=regress, syms=classify)
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1     RNG seed
+  --bins=10    Num.bin count
+  --leaf=8     stop recursion when #rows<leaf
+  --p=2        Minkowski exponent
+  --cap=2048   random sample size before tree build
+  --mode=nums  nums=regression, syms=classification
+## egs
+  --run   train, predict per mode, score stats
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 local l   = require"lib"
@@ -59,5 +72,5 @@ eg["--run"] = function(    f)
   m.run(the, l.csv(the.train), lu.body(the.test))
   return true end
 
-l.boot(eg,b4,"ltree")
+l.boot(eg,b4,"ltree",help)
 return m

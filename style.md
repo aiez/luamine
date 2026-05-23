@@ -30,7 +30,7 @@ Recurring shapes encoded as data, each read by one small engine:
 | notation | example | parser |
 |---|---|---|
 | **CSV header** = schema | `Clndrs Lbs- Mpg+ klass!` (Caps=Num, `X/-/+/!`=skip/min/max/klass) | `Cols.new` |
-| **about.lua** = help+config | `## lull` ... `--bins=10 desc`, `-t --train=... ` | `l.section`/`l.settings`/`l.help` |
+| **per-file help string** = help+config | `local help=[[\n## options\n  --bins=10 desc\n## egs\n  --foo demo\n]]` | `l.section`/`l.flags`/`l.help` |
 | **test cases** = triples | `{"mid", sym:mid(), "a"}` | `l.chk` |
 | **Makefile self-doc** | `target: ## desc`, `Var ?= v # for X` | `help` gawk |
 
@@ -90,8 +90,18 @@ function Sym.mid(i)      return ... end       -- :mid
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
+local help = [[
+# one-line title
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=...  train CSV
+      --seed=1     RNG seed
+      --foo=42     this file's knob
+## egs
+  --foo   foo demo
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
-local m = {}                         -- help lives in about.lua
+local m = {}
 local floor = math.floor             -- aliases
 local l    = require"lib"            -- skip in lib.lua
 local the  = l.the                   -- shared config
@@ -103,28 +113,32 @@ function m.foo(...) ... end
 local eg = {}
 eg["--foo"] = function() ... return l.chk(...) end
 
-l.boot(eg,b4,"FILE")                 -- tail = 2 lines
+l.boot(eg,b4,"FILE",help)            -- tail = 2 lines
 return m
 ```
 
-Order: `b4` snapshot -> `m` -> aliases -> require -> `the=l.the`
--> funcs -> egs -> `l.boot` -> return. (`lib.lua` differs: it
-owns `local m,the={},{}`, sets `m.the=the` + `m.about=require"about"`.)
+Order: `help` string -> `b4` snapshot -> `m` -> aliases -> require
+-> `the=l.the` -> funcs -> egs -> `l.boot` -> return. (`lib.lua`
+differs: it owns `local m,the={},{}` and sets `m.the=the`.)
 
-Add this file's options + egs to `about.lua` (`## <file>` and
-`## <file> eg`). `make check-about` enforces sync.
+**`help` string is SSOT for help + defaults.** `l.boot` parses
+its `## options` section and seeds `the`. Each file declares
+every knob its CLI accepts -- including shared (`--seed`, `-t`,
+`-T`) which appear redundantly in multiple files; keep them in
+sync (mechanical or LLM-driven).
 
 **Domain funcs take config as args** where it matters (multi-level
 or per-call override: `y`/`leaf`/`Sumr`). Deep single-consumer
 defaults may read `the` at the leaf (`bins`/`p`: `x or the.x`).
 
 ## CLI / help
-- All help text lives in `about.lua` (SSOT), sectioned by
-  `## <file>` (options) + `## <file> eg` (eg docs), plus shared
-  `## all` / `## all eg`. `l.boot(eg,b4,name)` reads it.
+- Per-file `local help = [[...]]` string is the SSOT. Sections:
+  `# title` (one line), `(c) ...` (one line), `## options` (flag
+  decls), `## egs` (eg docs). `l.boot(eg,b4,name,help)` parses it
+  via `m.section`/`m.flags`.
 - One shared config: `the` lives in `lib` (`l.the`); each file
-  does `local the = l.the`. `l.settings` merges `## all` + this
-  file's section into it.
+  does `local the = l.the`. Each file's `l.boot` merges its own
+  `## options` defaults into `the` (last loader wins on overlap).
 - Option line: `[ -x ]  --longkey[=default]  desc`. Lines with
   `=default` seed `the`; action lines (no `=`) don't.
 - Flags are **long-only** (`--bins`) except canonical shorts
@@ -133,10 +147,11 @@ defaults may read `the` at the leaf (`bins`/`p`: `x or the.x`).
 - Action: `--<name>` runs `eg["--<name>"]()`
 - `l.main` auto-intercepts: `--all`, `--the`, `-h`/`--help`.
   Don't define these as egs.
-- `l.help(name)` prints 4 blocks: `## name`, `## all`,
-  `## name eg`, `## all eg`.
-- `make check-about` lints `about.lua` vs code: used-undeclared
-  key/eg = FAIL; declared-unused = warn (stubs may predeclare).
+- `l.help(name,h)` prints title (`# ...`), `(c)` line,
+  OPTIONS (`## options`), ACTIONS (`## egs`) -- all from the
+  caller's header `h`.
+- `make check-headers` lints per-file: `eg["--X"]` defined but
+  not in `## egs` = FAIL; `## egs --X` with no `eg["--X"]` = warn.
 
 ## Eg pattern (chk + pcall driver)
 Each eg returns `(flag,msg)` via `l.chk`. Driver pcalls + tracks.

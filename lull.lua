@@ -1,8 +1,42 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# AI primitives: Num, Sym, Cols, dist, tree
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1     RNG seed
+  --bins=10    fine bin count for cutsGrow (cutsPrune coarsens)
+  --tol=0.1    cutsPrune: fuse bins within tol of parts' spread
+  --leaf=8     stop recursion when #rows < leaf
+  --p=2        default Minkowski exponent for dist
+  --cap=2048   ftree row-sample size before build
+## egs
+  --Sym        symbolic col
+  --Num        numeric col
+  --adds       fold src into accumulator
+  --head       parse header -> Cols {names,all,x,y}
+  --Data       Data ctor + dxdy dist view + centroid
+  --clone      Data:clone (fresh cols, keeps names)
+  --distx      Minkowski dist over x cols
+  --merge      Sym/Num summary +/- (merge/un-merge)
+  --cutsGrow   bin rows once -> per-bin y-summaries
+  --cutsPrune  fold adjacent similar bins to fixpoint
+  --cutsApply  split rows by (col,v)
+  --cutsBest   best (col,v) by weighted spread of y
+  --tree       supervised greedy bi-tree on y
+  --ftree      fastmap-symbolic bi-tree
+  --poles      pick 2 far rows via fastmap
+  --relevant   descend tree to leaf
+  --vote       Klass-summary of rows
+  --near       rows sorted by dist to query (k-NN)
+  --disty      distance to ideal over y goals
+  --body       iter csv rows (skip header)
+  --leafStats  per-leaf fn folded into Num
+  --show       print tree as if/else rules
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 local floor,exp,abs = math.floor, math.exp, math.abs
@@ -580,5 +614,5 @@ eg["--disty"] = function(    data,d1,d2)
   return l.chk({"dBest<dWorst", d1<d2, true}) end
 
 m.Sym, m.Num, m.Data, m.Cols = Sym,Num,Data,Cols
-l.boot(eg,b4,"lull")
+l.boot(eg,b4,"lull",help)
 return m

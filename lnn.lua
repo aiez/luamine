@@ -1,8 +1,18 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# k-nearest-neighbors (classify/regress)
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1     RNG seed
+  --k=5   num neighbors (skip self at [1])
+  --p=2   Minkowski exponent
+## egs
+  --run   train, predict via majority vote, abcd
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
 -- API SKETCH:
@@ -24,5 +34,5 @@ function m.run(the) --> nil
 local eg = {}
 eg["--run"] = function() m.run(the); return true end
 
-l.boot(eg,b4,"lnn")
+l.boot(eg,b4,"lnn",help)
 return m

@@ -57,38 +57,38 @@ check: ## luacheck all .lua files
 
 ## size functions ----------------------------------------------
 
-hist: ## paragraph line counts + cum%% (.lua, skip about + -- lines)
-	@cat $(filter-out about.lua,$(wildcard *.lua)) | grep -v '^--' | \
+hist: ## paragraph line counts + cum%% (.lua, skip -- lines)
+	@cat $(wildcard *.lua) | grep -v '^--' | \
 	  gawk 'BEGIN{RS="";FS="\n"} {d[NF]++; tot++} \
 	        END{n=asorti(d,k,"@ind_num_asc"); all=0; \
 	            for(i=1;i<=n;i++){all+=d[k[i]]; \
 	              s=""; for(j=0;j<d[k[i]];j++) s=s"#"; \
 	              printf "%3d %3d  %s\n", k[i], int(all*100/tot), s}}'
 
-check-about: ## cross-check about.lua keys/egs vs code
+check-headers: ## per-file: ## options/## egs vs code uses/defs
 	@gawk '\
-	  FILENAME=="about.lua" { \
-	    if (match($$0,/^##[ \t]+([a-z]+)([ \t]+eg)?[ \t]*$$/,h)) \
-	      sec = (h[2]=="" ? "opt" : "eg"); \
-	    if (sec=="opt" && match($$0,/--([A-Za-z_][A-Za-z0-9_]*)=/,a)) \
-	      declKey[a[1]]=1; \
-	    if (sec=="eg"  && match($$0,/--([A-Za-z0-9]+)/,b)) \
-	      declEg[b[1]]=1; \
-	    next } \
+	  FNR==1 { hsec=""; inh=0; file=FILENAME; sub(/.*\//,"",file) } \
+	  /^local help[ \t]*=[ \t]*\[\[/ { inh=1; next } \
+	  inh && /^\]\]/                 { inh=0; hsec=""; next } \
+	  inh { if (match($$0,/^##[ \t]+(options|egs)[ \t]*$$/,h)) \
+	          hsec = (h[1]=="options" ? "opt" : "eg"); \
+	        if (hsec=="opt" && match($$0,/--([A-Za-z_][A-Za-z0-9_]*)=/,a)) \
+	          declKey[file,a[1]]=1; \
+	        if (hsec=="eg"  && match($$0,/--([A-Za-z0-9]+)/,b)) \
+	          declEg[file,b[1]]=1; \
+	        next } \
 	  { s=$$0; while (match(s,/the\.([A-Za-z_][A-Za-z0-9_]*)/,a)) { \
-	      useKey[a[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
+	      useKey[file,a[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
 	  { s=$$0; while (match(s,/eg\["--([A-Za-z0-9]+)"\]/,c)) { \
-	      defEg[c[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
+	      defEg[file,c[1]]=1; s=substr(s,RSTART+RLENGTH) } } \
 	  END { \
-	    split("all the help run",w," "); for(i in w) declEg[w[i]]=1; \
 	    bad=0; \
-	    for(k in useKey) if(!declKey[k] && k!="") {print "FAIL used-undeclared key: the."k; bad=1} \
-	    for(e in defEg)  if(!declEg[e])           {print "FAIL used-undeclared eg:  --"e;  bad=1} \
-	    for(k in declKey) if(!useKey[k])          {print "warn declared-unused key:  --"k} \
-	    for(e in declEg)  if(!defEg[e] && e!="all" && e!="the" && e!="help") \
-	                                              {print "warn declared-unused eg:   --"e}; \
-	    print (bad ? "check-about: FAIL" : "check-about: OK"); exit bad }' \
-	  about.lua $(filter-out about.lua,$(wildcard *.lua))
+	    for(fk in defEg) { split(fk,p,SUBSEP); f=p[1]; e=p[2]; \
+	      if(!declEg[f,e]) {print "FAIL "f": eg --"e" not in ## egs"; bad=1} } \
+	    for(fk in declEg) { split(fk,p,SUBSEP); f=p[1]; e=p[2]; \
+	      if(!defEg[f,e])  {print "warn "f": ## egs --"e" has no eg[\"--"e"\"]"} } \
+	    print (bad ? "check-headers: FAIL" : "check-headers: OK"); exit bad }' \
+	  $(wildcard *.lua)
 
 doctor: ## check required tools (✓ found, ✗ missing)
 	@for e in \

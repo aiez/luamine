@@ -13,7 +13,6 @@ https://opensource.org/licenses/MIT -->
 <a href="http://tiny.cc/lull">http://tiny.cc/lull</a>
 
 ### Files
-- [about.lua](#file-about-lua) — SSOT help text (sectioned by file)
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, ...)
 - [ltree.lua](#file-ltree-lua) — tree train/test (nums=regress, syms=classify)

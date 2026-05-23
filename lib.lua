@@ -1,12 +1,37 @@
 #!/usr/bin/env lua
 -- conventions:
 --   tiny.cc/lull#file-style-md
--- help options:
---   tiny.cc/lull#file-about-lua
+local help = [[
+# library of useful lua functions
+(c) 2026 Tim Menzies <timm@ieee.org> MIT license
+## options
+  -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
+  -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
+      --seed=1         RNG seed
+      --cliffs=0.195   Cliff's delta threshold
+      --eps=0.35       Cohen's threshold (x sd)
+      --ksconf=1.36    KS test threshold
+## egs
+  --sort      sort asc/desc
+  --welford   online n,mu,m2
+  --mode      mode of dict
+  --sd        stdev from n,m2
+  --ent       shannon entropy
+  --bisect    sorted rank lookup
+  --cliffs    Cliff's delta
+  --ks        Kolmogorov-Smirnov
+  --pooledSd  pooled sd of two samples
+  --same      eps+cliffs+ks combo
+  --topTier   dict best-tier by mu
+  --confuse   Confuse class: add+show
+  --thing     str->bool/num/str
+  --o         pretty-print
+  --csv       stream csv rows
+  --gauss     1k sum-of-3 rand
+]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
-m.the    = the              -- ONE shared config
-m.about  = require"about"    -- the ONE source of all help text
+m.the = the              -- ONE shared config
 local abs,floor,log,max,rand,seed =
         math.abs, math.floor, math.log,
         math.max, math.random, math.randomseed
@@ -265,39 +290,24 @@ function m.csv(filename,    f) --> fn
 
 -- ## cli ------------------------------------------------------
 
--- body of "## name" section in about, up to next "## " or EOF
-function m.section(about,name,    pat) --> str
+-- body of "## name" section in text, up to next "## " or EOF
+function m.section(text,name,    pat) --> str
   pat = "\n##%s+"..name:gsub("%W","%%%1").."%s-\n(.-)\n##%s"
-  return (("\n"..about.."\n## "):match(pat)) or "" end
-
--- merge defaults from "## all" + "## name" sections into `the`
-function m.settings(about,name,    body) --> the
-  for _,s in ipairs{"all",name} do
-    body = m.section(about,s)
-    for k,v in body:gmatch"%-%-(%w+)=(%S+)" do
-      the[k]=m.thing(v) end end
-  return the end
-
--- short->long alias map (only `-x --key=` lines: train/test)
-function m.aliases(about,    u) --> tbl
-  u={}
-  for s,lng in about:gmatch"%-(%a)%s+%-%-(%w+)=" do u[s]=lng end
-  return u end
+  return (("\n"..text.."\n## "):match(pat)) or "" end
 
 -- indented flag/action lines of a section (skips title + blanks)
-function m.flags(about,name) --> nil
-  for line in (m.section(about,name).."\n"):gmatch"(.-)\n" do
+function m.flags(text,name) --> nil
+  for line in (m.section(text,name).."\n"):gmatch"(.-)\n" do
     if line:match"^%s*%-" then print("  "..line) end end end
 
--- print help: "file: title", copyright, OPTIONS, ACTIONS
-function m.help(name,    a,title) --> nil
-  a = m.about
-  title = m.section(a,name):match"#%s*(.-)\n" or ""
+-- print "name.lua: title", (c) line, OPTIONS, ACTIONS from help
+function m.help(name,help,    title,cr) --> nil
+  title = ("\n"..help):match"\n# ([^\n]+)" or ""
+  cr    = ("\n"..help):match"\n(%(c%)[^\n]+)" or ""
   print(name..".lua: "..title)
-  print(m.trim(m.section(a,"copyright")))
-  print("\nOPTIONS"); m.flags(a,name); m.flags(a,"all")
-  print("\nACTIONS")
-  m.flags(a,name.." eg"); m.flags(a,"all eg") end
+  if cr~="" then print(cr) end
+  print("\nOPTIONS"); m.flags(help,"options")
+  print("\nACTIONS"); m.flags(help,"egs") end
 
 -- run one eg with seed reset + pcall; return err-msg or nil
 function m.run1(eg,the,    ok,flag,msg) --> str|nil
@@ -319,12 +329,15 @@ function m.runAll(eg,the,    ks,fails,err) --> nil
   for _,f in ipairs(fails) do print("FAIL", f) end
   print(#fails==0 and "all pass" or (#fails.." failed")) end
 
+-- canonical short flags (-h handled inline by main)
+local SHORTS = {t="train", T="test"}
+
 -- parse argv: --key/-t/-T val updates the, --name runs eg.
 -- long-only except canonical -t/-T/-h; reject unknown flags.
-function m.main(eg,b4,name,    a,n,txt,alias,key,err) --> nil
-  a,n,alias = _G.arg, 1, m.aliases(m.about)
+function m.main(eg,b4,name,help,    a,n,txt,key,err) --> nil
+  a,n = _G.arg, 1
   while n <= #a do txt = a[n]
-    if     txt=="-h" or txt=="--help" then m.help(name); return
+    if     txt=="-h" or txt=="--help" then m.help(name,help); return
     elseif txt=="--the" then m.o2("the",the); n=n+1
     elseif txt=="--all" then m.runAll(eg,the); n=n+1
     elseif eg[txt] then
@@ -335,19 +348,21 @@ function m.main(eg,b4,name,    a,n,txt,alias,key,err) --> nil
       key = txt:sub(3); assert(the[key]~=nil, "bad flag: "..txt)
       the[key] = m.thing(a[n+1] or ""); n=n+2
     elseif txt:sub(1,1)=="-" then
-      key = alias[txt:sub(2)]
+      key = SHORTS[txt:sub(2)]
       assert(key and #txt==2, "bad flag: "..txt)
       the[key] = m.thing(a[n+1] or ""); n=n+2
     else n=n+1 end end
   for k in pairs(_G) do
     if not b4[k] then print("rogue?",k) end end end
 
--- script tail: fill `the` from about; seed; dispatch if main
-function m.boot(eg,b4,name) --> nil
-  m.settings(m.about, name)
+-- script tail: seed `the` from help's ## options, seed RNG,
+-- dispatch if running as main.
+function m.boot(eg,b4,name,help) --> nil
+  for k,v in m.section(help,"options"):gmatch"%-%-(%w+)=(%S+)" do
+    the[k]=m.thing(v) end
   seed(the.seed)
   if (arg[0] or ""):find(name.."%.lua$") then
-    m.main(eg,b4,name) end end
+    m.main(eg,b4,name,help) end end
 
 -- ## eg -------------------------------------------------------
 local eg = {}
@@ -477,5 +492,5 @@ eg["--gauss"] = function(    n,mu,m2,v)
     {"sd~1", m.sd(n,m2),  1, 0.1}) end
 
 m.Mre, m.Confuse = Mre,Confuse
-m.boot(eg,b4,"lib")
+m.boot(eg,b4,"lib",help)
 return m
