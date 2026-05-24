@@ -56,6 +56,7 @@ function m.run(the, src, testSrc, mode,
   data  = lu.Data.new(src)
   y     = mode.y(data)
   root  = data:ftree(the.leaf, the.p, the.cap)
+  lu.show(root,data.cols)
   ls    = lu.leafStats(root)
   print(("# leaves=%d  leafMu=%.1f"):format(ls.n, ls:mid()))
   score = mode.Score(the.test or "")

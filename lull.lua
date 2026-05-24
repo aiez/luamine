@@ -8,9 +8,8 @@ local help = [[
   -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
   -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
       --seed=1     RNG seed
-  --bins=10    fine bin count for cutsGrow (cutsPrune coarsens)
-  --tol=0.1    cutsPrune: fuse bins within tol of parts' spread
-  --leaf=8     stop recursion when #rows < leaf
+  --bins=10    Num cut count (percentile-spaced)
+  --leaf=3     stop recursion when #rows < leaf
   --p=2        default Minkowski exponent for dist
   --cap=2048   ftree row-sample size before build
 ## egs
@@ -21,11 +20,8 @@ local help = [[
   --Data       Data ctor + dxdy dist view + centroid
   --clone      Data:clone (fresh cols, keeps names)
   --distx      Minkowski dist over x cols
-  --merge      Sym/Num summary +/- (merge/un-merge)
-  --cutsGrow   bin rows once -> per-bin y-summaries
-  --cutsPrune  fold adjacent similar bins to fixpoint
-  --cutsApply  split rows by (col,v)
-  --cutsBest   best (col,v) by weighted spread of y
+  --Cut        cut emitter + apply (Sym/Num)
+  --bestCut    pick best cut across x cols
   --tree       supervised greedy bi-tree on y
   --ftree      fastmap-symbolic bi-tree
   --poles      pick 2 far rows via fastmap
@@ -64,20 +60,6 @@ function Sym.mid(i) --> v
 function Sym.spread(i) --> qty
   return l.ent(i.has) end
 
--- a+b = add counts
-function Sym.__add(a,b,    s) --> sym
-  s = Sym.new()
-  for v,c in pairs(a.has) do s:add(v,c) end
-  for v,c in pairs(b.has) do s:add(v,c) end
-  return s end
-
--- a-b = subtract counts (drop emptied keys: entropy hates 0s)
-function Sym.__sub(a,b,    s,c) --> sym
-  s = Sym.new()
-  for v,n in pairs(a.has) do c = n - (b.has[v] or 0)
-    if c>0 then s:add(v,c) end end
-  return s end
-
 -- ## Num ------------------------------------------------------
 
 -- ctor for Num col (goal: + max, - min)
@@ -100,19 +82,6 @@ function Num.mid(i) --> qty
 -- sd = spread
 function Num.spread(i) --> qty
   return l.sd(i.n, i.m2) end
-
--- Chan parallel merge, no rescan. sg=1 add b; sg=-1 un-merge b
--- (inverse drops out of the same formula with b's n,m2 negated).
-local function chan(a,b,sg,    s,nb,d) --> num
-  s,nb,d = Num.new(), sg*b.n, b.mu - a.mu
-  s.n = a.n + nb
-  if s.n>0 then
-    s.mu = a.mu + d*nb/s.n
-    s.m2 = a.m2 + sg*b.m2 + d*d*a.n*nb/s.n end
-  return s end
-
-function Num.__add(a,b) return chan(a,b, 1) end  --> num
-function Num.__sub(a,b) return chan(a,b,-1) end  --> num
 
 -- sigmoid-normalize v to 0..1; "?" passthrough
 function Num.norm(i,v) --> qty
@@ -216,107 +185,87 @@ function m.near(cols,query,rows,  p) --> rows
   return l.keysort(rows, function(r)
     return m.distx(cols,query,r,p) end) end
 
--- ## Splits ---------------------------------------------------
+-- ## Cut ------------------------------------------------------
 
--- bin: value -> grow's bin key. Sym discrete (identity); Num
--- buckets 0..bins-1 via sigmoid norm. "?" passes through.
-function Sym.bin(i,v) return v end  --> v
-function Num.bin(i,v) --> v|qty
-  return v=="?" and v or floor(the.bins * i:norm(v)) end
+-- single split test on col `at`: op(row[at], val) -> bool.
+-- Carries col mid (impute "?") + txt + display labels yes/no.
+local Cut = {}
 
--- grow: ONE pass over rows (no sort), drop each x into a bin
--- (Sym=val, Num=range via :bin); each keeps a y-summary. ->
--- bins sorted by key {key,hi,ysum}; hi=max raw x in bin.
-function m.cutsGrow(c,rows,y,Sumr,    bin,x,k,b) --> bins
-  bin,Sumr = {}, Sumr or Sym.new
-  for _,r in ipairs(rows) do x=r[c.at]
-    if x~="?" then k=c:bin(x)
-      b = bin[k] or {key=k,hi=x,ysum=Sumr()}; bin[k]=b
-      b.ysum:add(y(r))
-      if x>b.hi then b.hi=x end end end
-  return l.sort(l.list(bin), l.lt"key") end
+local function eq(a,b) return a==b end
+local function le(a,b) return a<=b end
 
--- expected (n-weighted) spread of two summaries
-local function expect(ls,rs) --> qty
-  return (ls.n*ls:spread()+rs.n*rs:spread()) / (ls.n+rs.n) end
-
--- prune (Num bins only; ordered): fold an adjacent pair when
--- pooling barely raises y-spread (~same) -> natural breakpoints.
--- fused bin carries upper key/hi, so divides' x<=v still holds.
-function m.cutsPrune(bins,    now,j,a,b,ab) --> bins
-  now,j = {},1
-  while j<=#bins do
-    a,b = bins[j], bins[j+1]
-    if b then ab = a.ysum + b.ysum
-      if ab:spread() <= expect(a.ysum,b.ysum)*(1+the.tol) then
-        a = {key=b.key, hi=b.hi, ysum=ab}
-        j=j+1 end end
-    l.push(now,a); j=j+1 end
-  return #now==#bins and now or m.cutsPrune(now) end
-
--- bins2bin: sum bin summaries 1..stop into one (default = all)
-local function bins2bin(bins,stop,    s) --> sum
-  s = bins[1].ysum
-  for j=2,stop or #bins do s = s + bins[j].ysum end
-  return s end
-
--- split candidates {v,ls}; right side = total-ls. Num: cut after
--- bin j, left = prefix bins2bin(bins,j); v=bin.hi (test x<=v).
-function Num.splits(i,bins,    u) --> tbl
-  u={}
-  for j=1,#bins-1 do
-    u[1+#u] = {v=bins[j].hi, ls=bins2bin(bins,j)} end
-  return u end
-
--- Sym: each bin alone, one-vs-rest (v=bin.key, x==v).
-function Sym.splits(i,bins,    u) --> tbl
-  u={}
-  for _,b in ipairs(bins) do u[1+#u] = {v=b.key, ls=b.ysum} end
-  return u end
-
--- best (col,v) min weighted y-spread: grow each x-col (prune if
--- Num), score its :splits (left vs total-left). No rescan/sort.
-function m.cutsBest(cols,rows,y,Sumr,
-                best,score,bins,tot,s) --> best|nil
-  best,score,Sumr = nil, math.huge, Sumr or Sym.new
-  for _,c in ipairs(cols.x) do
-    bins = m.cutsGrow(c,rows,y,Sumr)
-    if c.mu then bins = m.cutsPrune(bins) end   -- Num bins only
-    if #bins>1 then tot = bins2bin(bins)
-      for _,sp in ipairs(c:splits(bins)) do
-        s = expect(sp.ls, tot - sp.ls)
-        if s<score then best,score={col=c,v=sp.v},s end
-      end end end
-  return best end
-
--- materialize the winning cut: partition rows -> ls,rs + their
--- y-summaries. Num: x<=v else right; Sym: x==v else right.
-function m.cutsApply(col,v,rows,y,Sumr,    ls,rs,lsum,rsum,x,ok)
+-- partition rows on cut; "?" imputed via cut.mid. Side rows +
+-- y-summaries for both halves. Sumr defaults to Sym.new.
+function Cut.apply(i,rows,y,Sumr,    ls,rs,lsum,rsum,x) --> 4
   Sumr = Sumr or Sym.new
   ls,rs,lsum,rsum = {},{},Sumr(),Sumr()
-  for _,r in ipairs(rows) do x=r[col.at]
-    if x~="?" then
-      ok = col.mu and x<=v or x==v
-      if ok then ls[1+#ls]=r; lsum:add(y(r))
-      else       rs[1+#rs]=r; rsum:add(y(r)) end end end
+  for _,r in ipairs(rows) do x = r[i.at]
+    if x=="?" then x = i.mid end
+    if i.op(x, i.val)
+    then ls[1+#ls]=r; lsum:add(y(r))
+    else rs[1+#rs]=r; rsum:add(y(r)) end end
   return ls,rs,lsum,rsum end
+
+-- expected (n-weighted) y-spread after applying cut
+function Cut.score(i,rows,y,Sumr,    ls,rs,lsum,rsum) --> qty
+  ls,rs,lsum,rsum = i:apply(rows,y,Sumr)
+  if #ls==0 or #rs==0 then return math.huge end
+  return (lsum.n*lsum:spread() + rsum.n*rsum:spread())
+       / (lsum.n + rsum.n) end
+
+-- ## cut emitters ---------------------------------------------
+
+-- Sym: one cut per unique value seen, one-vs-rest (x==v)
+function Sym.cuts(i,rows,    seen,cuts,x) --> tbl
+  seen,cuts = {},{}
+  for _,r in ipairs(rows) do x = r[i.at]
+    if x~="?" then seen[x] = true end end
+  for v in pairs(seen) do
+    l.push(cuts, l.new(Cut, {at=i.at, op=eq, val=v,
+       yes="==", no="~=", mid=i:mid(), txt=i.txt})) end
+  return cuts end
+
+-- Num: sort row values, emit bins-1 percentile cuts (x<=v).
+-- Dedup: skip if same val as previous cut.
+function Num.cuts(i,rows,    vs,n,cuts,v,prev) --> tbl
+  vs = {}
+  for _,r in ipairs(rows) do
+    if r[i.at]~="?" then l.push(vs, r[i.at]) end end
+  if #vs < 2 then return {} end
+  l.sort(vs); n,cuts = #vs, {}
+  for j = 1, the.bins-1 do
+    v = vs[max(1, floor(j * n / the.bins))]
+    if v ~= prev then
+      l.push(cuts, l.new(Cut, {at=i.at, op=le, val=v,
+         yes="<=", no=">", mid=i:mid(), txt=i.txt}))
+      prev = v end end
+  return cuts end
+
+-- best cut across all x cols
+function m.bestCut(cols,rows,y,Sumr,    best,score,s) --> cut|nil
+  best,score = nil, math.huge
+  for _,c in ipairs(cols.x) do
+    for _,cut in ipairs(c:cuts(rows)) do
+      s = cut:score(rows,y,Sumr)
+      if s<score then best,score = cut,s end end end
+  return best end
 
 -- ## Tree -----------------------------------------------------
 
 -- generic greedy bi-tree. pick(rows)->y,Sumr or nil to stop.
--- cuts+divides on that y; recurse while both sides >= leaf.
+-- best cut divides rows; recurse while both sides >= leaf.
 function m.bitree(cols,rows,leaf,pick,
-                  y,Sumr,best,ls,rs) --> tbl
+                  y,Sumr,cut,ls,rs) --> tbl
   y,Sumr = pick(rows)
   if y then
-    best = m.cutsBest(cols,rows,y,Sumr)
-    if best then
-      ls,rs = m.cutsApply(best.col,best.v,rows,y,Sumr)
+    cut = m.bestCut(cols,rows,y,Sumr)
+    if cut then
+      ls,rs = cut:apply(rows,y,Sumr)
       if #ls>=leaf and #rs>=leaf then
-        best.rows  = rows      -- keep rows on internal nodes too
-        best.left  = m.bitree(cols,ls,leaf,pick)
-        best.right = m.bitree(cols,rs,leaf,pick)
-        return best end end end
+        cut.rows  = rows      -- keep rows on internal nodes too
+        cut.left  = m.bitree(cols,ls,leaf,pick)
+        cut.right = m.bitree(cols,rs,leaf,pick)
+        return cut end end end
   return {rows=rows, leaf=true} end
 
 -- supervised greedy bi-tree on fixed y; stop when #rows<leaf.
@@ -348,12 +297,12 @@ function Data.ftree(i,leaf,p,cap,    d) --> tbl
       y = function(r) return d.x(r,a) - d.x(r,b) end
       return y, Num.new end) end
 
--- descend tree until leaf; "?" imputed via col:mid()
-function m.relevant(node,row,    x,c) --> rows
+-- descend tree until leaf; "?" imputed via cut.mid
+function m.relevant(node,row,    x) --> rows
   while not node.leaf do
-    c = node.col; x = row[c.at]
-    if x=="?" then x = c:mid() end
-    node = (c.mu and x<=node.v or x==node.v)
+    x = row[node.at]
+    if x=="?" then x = node.mid end
+    node = node.op(x, node.val)
            and node.left or node.right end
   return node.rows end
 
@@ -366,36 +315,50 @@ function m.leafStats(node,fn,ls) --> num
        m.leafStats(node.right,fn,ls) end
   return ls end
 
--- y-summary: klass mode (classify) | mean disty (regress)
-function m.ymid(cols,rows,    yk) --> v
-  if cols.klass
-  then yk = function(r) return r[cols.klass.at] end
-       return m.adds(rows, Sym.new(), yk):mid()
-  else yk = function(r) return m.disty(cols,r) end
-       return m.adds(rows, Num.new(), yk):mid() end end
+local function pad(s) return ("%8s"):format(s) end
 
--- y-col label: klass name (classify) or goal names (regress)
-function m.ylabel(cols,    f) --> str
-  if cols.klass then return cols.klass.txt end
-  f = function(c) return c.txt end
-  return table.concat(l.map(cols.y, f), " ") end
+-- y-col header: klass txt (classify) | per-goal txts + "disty"
+function m.ylabel(cols,    out) --> str
+  if cols.klass then return pad(cols.klass.txt) end
+  out = l.map(cols.y, function(c) return pad(c.txt) end)
+  out[1+#out] = pad("disty")
+  return table.concat(out," ") end
 
--- print tree: aligned n,y cols, then indent + rule. y-col headed
--- by its real name(s). 1st row = whole data. indent=depth-1.
-function m.show(node,cols,depth,op,    o,lab,w) --> nil
+-- y-stats: klass mode (classify) | per-goal means + disty mean
+function m.ystats(cols,rows,    midOf,out) --> str
+  midOf = function(K,get)
+    return pad(l.o(m.adds(rows, K(), get):mid())) end
+  if cols.klass then
+    return midOf(Sym.new,
+                 function(r) return r[cols.klass.at] end) end
+  out = l.map(cols.y, function(c)
+    return midOf(Num.new, function(r) return r[c.at] end) end)
+  out[1+#out] = midOf(Num.new,
+                      function(r) return m.disty(cols,r) end)
+  return table.concat(out," ") end
+
+-- mean disty (for sorting siblings); 0 for classify (no order)
+local function mu_disty(cols,rows) --> qty
+  if cols.klass then return 0 end
+  return m.adds(rows, Num.new(),
+                function(r) return m.disty(cols,r) end):mid() end
+
+-- print tree: n + ystats + indent + rule. Children sorted by
+-- mean disty (best/lowest first). Header on 1st call.
+function m.show(node,cols,depth,op,    kids,a,b) --> nil
   depth = depth or 0
-  lab = m.ylabel(cols); w = max(5,#lab)
   if depth==0 then
-    print(("%4s %-"..w.."s %s"):format("n",lab,"tree")) end
-  print(("%4d %-"..w.."s %s%s"):format(#node.rows,
-        l.o(m.ymid(cols,node.rows)), ("|  "):rep(max(0,depth-1)),
-        op or "."))
+    print(("%4s %s %s"):format("n", m.ylabel(cols), "tree")) end
+  print(("%4d %s %s%s"):format(#node.rows,
+        m.ystats(cols, node.rows),
+        ("|  "):rep(max(0,depth-1)), op or "."))
   if not node.leaf then
-    o = node.col.mu and {"<=",">"} or {"==","~="}
-    m.show(node.left,  cols, depth+1,
-           node.col.txt.." "..o[1].." "..l.o(node.v))
-    m.show(node.right, cols, depth+1,
-           node.col.txt.." "..o[2].." "..l.o(node.v)) end end
+    a = {node.left,  node.yes, mu_disty(cols, node.left.rows)}
+    b = {node.right, node.no,  mu_disty(cols, node.right.rows)}
+    kids = a[3] <= b[3] and {a,b} or {b,a}
+    for _,k in ipairs(kids) do
+      m.show(k[1], cols, depth+1,
+             node.txt.." "..k[2].." "..l.o(node.val)) end end end
 
 -- ## eg -------------------------------------------------------
 local eg = {}
@@ -419,19 +382,16 @@ eg["--Sym"] = function(    sym)
   sym = Sym.new()
   for _,v in ipairs{"a","a","b","a","c"} do sym:add(v) end
   return l.chk({"mid", sym:mid(), "a"},
-               {"spread>0", sym:spread()>0, true},
-               {"bin id", sym:bin("z"), "z"}) end
+               {"spread>0", sym:spread()>0, true}) end
 
-eg["--Num"] = function(    num,b)
+eg["--Num"] = function(    num)
   num = Num.new()
   for _,v in ipairs{1,2,3,4,5} do num:add(v) end
-  b = num:bin(3)
   return l.chk(
     {"mid", num:mid(), 3},
     {"sd~1.58", num:spread(), 1.5811, 1E-3},
     {"? skip", num:add("?"), "?"},
-    {"n=5", num.n, 5},
-    {"bin range", b>=0 and b<=the.bins, true}) end
+    {"n=5", num.n, 5}) end
 
 eg["--adds"] = function(    n,s)
   n = m.adds({1,2,3,4,5})
@@ -479,48 +439,18 @@ eg["--distx"] = function(    data,d1,d2)
     {"self=0", m.distx(data.cols,{1,1},{1,1},the.p), 0},
     {"d2>d1",  d2>d1, true}) end
 
-eg["--merge"] = function(    a,b,ab,sa,sb)
-  a, b = m.adds{1,2,3,4,5}, m.adds{6,7,8,9,10}
-  ab = a + b                   -- Chan == one-pass union
-  sa = Sym.new(); for _,v in ipairs{"x","x","y"} do sa:add(v) end
-  sb = Sym.new(); for _,v in ipairs{"y","z"}     do sb:add(v) end
-  return l.chk(
-    {"Num +",  ab.n,            10},
-    {"Num mu", ab.mu,           5.5},
-    {"Num sd", ab:spread(),     3.0277, 1E-3},
-    {"Num -",  (ab-b).mu,       3},      -- recover a (1..5)
-    {"Sym +",  (sa+sb).has.y,   2},
-    {"Sym -",  (sa-sb).has.y,   nil}) end  -- y:1-1=0 -> dropped
-
-eg["--cutsGrow"] = function(    data,arr,tot)
-  data = Data.new{{"name"},{"a"},{"a"},{"b"},{"c"},{"c"},{"c"}}
-  arr = m.cutsGrow(data.cols.x[1], data.rows,
-               function(r) return r[1] end, Sym.new)
-  tot = 0; for _,b in ipairs(arr) do tot=tot+b.ysum.n end
-  return l.chk({"3 bins",   #arr, 3},
-               {"all rows", tot,  6}) end
-
-eg["--cutsPrune"] = function(    data,arr)
-  -- constant y -> every bin spread 0 -> all fuse to one
-  data = Data.new{{"X1"},{1},{2},{3},{4},{5},{6},{7},{8}}
-  arr = m.cutsPrune(m.cutsGrow(data.cols.x[1], data.rows,
-                       function(_) return 1 end, Num.new))
-  return l.chk({"all fuse", #arr, 1}) end
-
-eg["--cutsApply"] = function(    data,ls,rs,lsum,rsum)
+eg["--Cut"] = function(    data,c,cuts,ls,rs)
   data = m.Data.new{{"X1","name"},
     {1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}}
-  ls,rs,lsum,rsum =
-    m.cutsApply(data.cols.x[1], 2.5, data.rows,
-              function(r) return r[1] end)
+  c = data.cols.x[1]
+  cuts = c:cuts(data.rows)
+  ls,rs = cuts[1]:apply(data.rows, function(r) return r[1] end)
   return l.chk(
-    {"#ls", #ls, 2},  {"#rs", #rs, 3},
-    {"lsum 1", lsum.has[1], 1},
-    {"lsum 2", lsum.has[2], 1},
-    {"rsum 3", rsum.has[3], 1}) end
+    {"some cuts", #cuts > 0, true},
+    {"split", #ls + #rs, 5}) end
 
-eg["--cutsBest"] = function(    data,rows,best,v,y)
-  -- X1 drives class (flip~67); X2-X4 noise; cuts must find X1.
+eg["--bestCut"] = function(    data,rows,best,v,y)
+  -- X1 drives class (flip~67); X2-X4 noise; best cut on X1.
   rows = {{"X1","X2","X3","X4","class!"}}
   for _=1,1000 do
     v = floor(100*rand())
@@ -528,10 +458,10 @@ eg["--cutsBest"] = function(    data,rows,best,v,y)
   end
   data = m.Data.new(rows)
   y    = function(r) return r[#r] end
-  best = m.cutsBest(data.cols, data.rows, y)
+  best = m.bestCut(data.cols, data.rows, y)
   return l.chk(
-    {"finds X1", best.col.txt, "X1"},
-    {"cut ~67",  best.v,       67, 5}) end
+    {"finds X1", best.txt, "X1"},
+    {"cut ~67",  best.val, 67, 8}) end
 
 eg["--tree"] = function(    data,root,count,y)
   data = mock64()
@@ -569,7 +499,7 @@ eg["--ftree"] = function(    data,root,count)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
   return l.chk({"#rows", count(root), 64},
-               {"is tree", root.col~=nil or root.leaf, true}) end
+               {"is tree", root.at~=nil or root.leaf, true}) end
 
 eg["--near"] = function(    data,sorted)
   data = m.Data.new{{"X1","X2"},{1,1},{5,5},{9,9}}

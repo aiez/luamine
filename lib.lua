@@ -337,10 +337,16 @@ function m.runAll(eg,the,    ks,fails,err) --> nil
 -- canonical short flags (-h handled inline by main)
 local SHORTS = {t="train", T="test"}
 
+-- mirror train->test unless test was explicitly set (sticky -T)
+local function syncTest(key,tSet) --> bool
+  if key=="test"  then return true end
+  if key=="train" and not tSet then the.test = the.train end
+  return tSet end
+
 -- parse argv: --key/-t/-T val updates the, --name runs eg.
 -- long-only except canonical -t/-T/-h; reject unknown flags.
-function m.main(eg,b4,name,help,    a,n,txt,key,err) --> nil
-  a,n = _G.arg, 1
+function m.main(eg,b4,name,help,    a,n,txt,key,err,tSet) --> nil
+  a,n,tSet = _G.arg, 1, false
   while n <= #a do txt = a[n]
     if     txt=="-h" or txt=="--help"
     then   m.help(name,help); return
@@ -352,11 +358,13 @@ function m.main(eg,b4,name,help,    a,n,txt,key,err) --> nil
       n=n+1
     elseif txt:sub(1,2)=="--" then
       key = txt:sub(3); assert(the[key]~=nil, "bad flag: "..txt)
-      the[key] = m.thing(a[n+1] or ""); n=n+2
+      the[key] = m.thing(a[n+1] or "")
+      tSet = syncTest(key,tSet); n=n+2
     elseif txt:sub(1,1)=="-" then
       key = SHORTS[txt:sub(2)]
       assert(key and #txt==2, "bad flag: "..txt)
-      the[key] = m.thing(a[n+1] or ""); n=n+2
+      the[key] = m.thing(a[n+1] or "")
+      tSet = syncTest(key,tSet); n=n+2
     else n=n+1 end end
   for k in pairs(_G) do
     if not b4[k] then print("rogue?",k) end end end
