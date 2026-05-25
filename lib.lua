@@ -30,6 +30,10 @@ local help = [[
   --o         pretty-print
   --csv       stream csv rows
   --gauss     1k sum-of-3 rand
+  --slice     t[lo..hi] (neg = from end)
+  --shuffle   Fisher-Yates in place
+  --pickDict  weighted choice from dict
+  --irwinHall  Irwin-Hall(3) ~normal sample
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
@@ -108,6 +112,31 @@ function m.any(t) --> x
 function m.anys(t,n,    u) --> u
   u={}; for _=1,n do u[1+#u]=m.any(t) end
   return u end
+
+-- slice t[lo..hi] (inclusive); negatives count from end.
+function m.slice(t,lo,hi,    u,n) --> u
+  n  = #t
+  lo = lo or 1;  if lo < 0 then lo = n + 1 + lo end
+  hi = hi or n;  if hi < 0 then hi = n + 1 + hi end
+  u={}; for i=lo,hi do u[1+#u]=t[i] end
+  return u end
+
+-- Fisher-Yates shuffle (in place); returns t.
+function m.shuffle(t,    j) --> t
+  for i=#t,2,-1 do
+    j = rand(i); t[i],t[j] = t[j],t[i] end
+  return t end
+
+-- weighted choice from dict {k=weight}; returns key.
+function m.pickDict(dct,    s,r) --> k
+  s = 0; for _,v in pairs(dct) do s = s + v end
+  r = s * rand()
+  for k,v in pairs(dct) do
+    r = r - v; if r <= 0 then return k end end end
+
+-- Irwin-Hall(3) approx-normal in [-3,3], mean 0, var 1.
+function m.irwinHall() --> qty
+  return 2 * (rand() + rand() + rand() - 1.5) end
 
 -- ## stats ----------------------------------------------------
 
@@ -407,6 +436,45 @@ eg["--list"] = function(    u)
   return m.chk({"#",  #u,   3},
                {"min", u[1], 1},
                {"max", u[3], 3}) end
+
+eg["--slice"] = function(    t,a,b,c,d)
+  t = {10,20,30,40,50}
+  a = m.slice(t,2,4)         -- {20,30,40}
+  b = m.slice(t,3)           -- {30,40,50}
+  c = m.slice(t,1,-2)        -- {10,20,30,40}
+  d = m.slice(t,-2)          -- {40,50}
+  return m.chk({"mid",     a[1]..","..a[3], "20,40"},
+               {"to end",  #b, 3},
+               {"neg hi",  c[#c], 40},
+               {"neg lo",  d[1], 40}) end
+
+eg["--shuffle"] = function(    t,u,same)
+  t = {1,2,3,4,5,6,7,8,9,10}
+  u = {}; for i,v in ipairs(t) do u[i]=v end
+  m.shuffle(u)
+  same = 0
+  for i=1,#t do if t[i]==u[i] then same=same+1 end end
+  m.sort(u)
+  return m.chk({"perm len",   #u, #t},
+               {"sort eq orig", u[1]..","..u[#u], "1,10"},
+               {"some moved", same < #t, true}) end
+
+eg["--pickDict"] = function(    d,counts,k)
+  d = {a=1,b=10,c=100}
+  counts = {a=0,b=0,c=0}
+  for _=1,1000 do
+    k = m.pickDict(d); counts[k] = counts[k]+1 end
+  return m.chk({"c > b", counts.c > counts.b, true},
+               {"b > a", counts.b > counts.a, true}) end
+
+eg["--irwinHall"] = function(    n,mu,m2,v,sd)
+  n,mu,m2 = 0,0,0
+  for _=1,2000 do
+    v = m.irwinHall()
+    n,mu,m2 = m.welford(v,n,mu,m2) end
+  sd = m.sd(n,m2)
+  return m.chk({"mu~0",  mu,  0,    0.1},
+               {"sd~1",  sd,  1,    0.1}) end
 
 eg["--tabulate"] = function()
   m.tabulate({{"name","age","note"},

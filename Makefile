@@ -127,8 +127,8 @@ vi: ## launch tuned nvim + catppuccin (wiped on exit)
 	 nvim --clean -c "$$VIMRC" \
 	      -c "set rtp^=$$D/cat" -c "colorscheme catppuccin-mocha" \
 	      -c "set fillchars=vert:│,eob:\\ " \
-	      -c "au WinNew,WinEnter,BufWinEnter * hi! WinSeparator guifg=#ff0000 guibg=NONE | hi! VertSplit guifg=#ff0000 guibg=NONE" \
-	      -c "lua vim.defer_fn(function() vim.cmd('hi! WinSeparator guifg=#ff0000 guibg=NONE | hi! VertSplit guifg=#ff0000 guibg=NONE') end, 200)" $F
+	      -c "au WinNew,WinEnter,BufWinEnter * hi! WinSeparator guifg=#7aa2f7 guibg=NONE | hi! VertSplit guifg=#7aa2f7 guibg=NONE" \
+	      -c "lua vim.defer_fn(function() vim.cmd('hi! WinSeparator guifg=#7aa2f7 guibg=NONE | hi! VertSplit guifg=#7aa2f7 guibg=NONE') end, 200)" $F
 
 define LUASSH
 style Lua is

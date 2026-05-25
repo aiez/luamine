@@ -2,16 +2,22 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local help = [[
-# AI primitives: Num, Sym, Cols, dist, tree
+# AI primitives: Num, Sym, Cols, dist, tree, smo
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
 ## options
   -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
   -T  --test=~/gits/moot/optimize/misc/auto93.csv   test CSV
       --seed=1     RNG seed
-  --bins=10    Num cut count (percentile-spaced)
+  --bins=2     Num cut count (percentile-spaced)
   --leaf=3     stop recursion when #rows < leaf
   --p=2        default Minkowski exponent for dist
   --cap=2048   ftree row-sample size before build
+  --budget=32  label budget for tree training half
+  --check=4    top-N candidates to fully evaluate
+  --k=1        Bayes Laplace/Lidstone smoothing
+  --m=2        Bayes m-estimate prior weight
+  --F=0.5      DE extrapolate scale
+  --cr=0.9     DE crossover rate (per dim)
 ## egs
   --Sym        symbolic col
   --Num        numeric col
@@ -31,10 +37,18 @@ local help = [[
   --body       iter csv rows (skip header)
   --leafStats  per-leaf fn folded into Num
   --show       print tree as if/else rules
+  --smo        split rows; tree on half; check top N of rest
+  --like       Bayes likelihood (Sym m-est / Num gauss)
+  --likes      log-sum-likes over x cols
+  --pick       sample new col value
+  --picks      mutate n random x-cols of a row
+  --extrapolate  DE blend a + F*(b-c)
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
-local floor,exp,abs = math.floor, math.exp, math.abs
+local floor,exp,abs,log,sqrt,pi =
+        math.floor, math.exp, math.abs,
+        math.log,   math.sqrt, math.pi
 local min,max,rand = math.min, math.max, math.random
 local l = require"lib"
 local the = l.the
@@ -114,7 +128,7 @@ function Num.cuts(i,rows,    vs,n,cuts,v,prev) --> tbl
   if #vs < 2 then return {} end
   l.sort(vs); n,cuts = #vs, {}
   for j = 1, the.bins-1 do
-    v = vs[max(1, floor(j * n / the.bins))]
+    v = vs[max(1, floor(j * n / the.bins + 0.5))]
     if v ~= prev then
       l.push(cuts, l.new(Cut, {at=i.at, op=le, val=v,
          yes="<=", no=">", mid=i:mid(), txt=i.txt}))
@@ -181,12 +195,21 @@ function Data.clone(i,rows) --> data
   return m.adds(rows or {}, Data.new{i.cols.names}) end
 
 -- convenience dist views bound to this Data's cols + a fixed p.
--- Bake p once; callers then use d.x(r1,r2) / d.y(r), no p.
-function Data.dxdy(i,p) --> tbl
+-- Bake p once; callers use d.x / d.y / d.win, no p.
+-- win = int(100 * (1 - (y(r)-lo)/(mid-lo))): 100=best, 0=median.
+-- lo/mid computed lazily on first win() call (needs Num y cols).
+function Data.dxdy(i,p,    y,lo,mid,prep) --> tbl
   p = p or the.p
+  y = function(r) return m.disty(i.cols,r,p) end
+  prep = function(    t)
+    if lo then return end
+    t = l.sort(l.map(i.rows, y))
+    lo, mid = t[1], t[floor(#t/2)] end
   return {
-    x = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
-    y = function(r)     return m.disty(i.cols,r,p)     end } end
+    x   = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
+    y   = y,
+    win = function(r)
+      prep(); return floor(100*(1-(y(r)-lo)/(mid-lo))) end } end
 
 -- @@ split ---------------------------------------------------
 -- ## dist -----------------------------------------------------
@@ -214,10 +237,77 @@ function m.disty(cols,row,  p,    d,n) --> qty
     n,d = n+1, d + abs(c:norm(row[c.at]) - c.goal)^p end
   return (d/n)^(1/p) end
 
--- rows sorted asc by Minkowski distx to query (k-NN ready)
+-- rows sorted asc by Minkowski distx to query (k-NN ready).
+-- Self-as-query (same table ref) parked at end (d=2 > max 1).
 function m.near(cols,query,rows,  p) --> rows
   return l.keysort(rows, function(r)
-    return m.distx(cols,query,r,p) end) end
+    return r==query and 2 or m.distx(cols,query,r,p) end) end
+
+-- ## bayes ----------------------------------------------------
+
+-- naive Bayes likelihood for one col.
+-- Sym: m-estimate w/ k smoothing. Num: gaussian pdf.
+function m.like(col,v,prior,    sd,z) --> qty
+  if not col.mu then              -- Sym
+    return ((col.has[v] or 0) + the.k*prior) / (col.n + the.k) end
+  sd = col:spread() + 1E-32; z = 2 * sd * sd
+  return exp(-(v-col.mu)^2 / z) / sqrt(pi * z) end
+
+-- log-sum likelihood of row given a "class data" (data with rows
+-- representing one klass). nRows = #rows across all klasses.
+function m.likes(data,row,nRows,nKlasses,  prior,out,v) --> qty
+  prior = (#data.rows + the.m) / (nRows + the.m * nKlasses)
+  out = log(prior)
+  for _,c in ipairs(data.cols.x) do
+    v = row[c.at]
+    if v ~= "?" and v ~= nil then
+      v = m.like(c,v,prior)
+      if v > 0 then out = out + log(v) end end end
+  return out end
+
+-- ## pick / mutate --------------------------------------------
+
+-- sample new col value. Sym: weighted by freq.
+-- Num: gauss-around-v ± sd, CLAMPED to mu±3sd (no wrap; gauss).
+function m.pick(col,v,   tmp,lo,hi,new) --> v
+  if not col.mu then return l.pickDict(col.has) end
+  tmp = (v and v ~= "?") and v or col.mu
+  lo, hi = col.mu - 3*col:spread(), col.mu + 3*col:spread()
+  new = tmp + col:spread() * l.irwinHall()
+  return max(lo, min(hi, new)) end
+
+-- copy row; mutate n random x-cols via pick.
+function m.picks(data,row,n,    out,xs,col) --> row
+  out, xs = {}, {}
+  for k,v in ipairs(row) do out[k] = v end
+  for _,col in ipairs(data.cols.x) do xs[1+#xs] = col end
+  l.shuffle(xs)
+  for j = 1, min(n, #xs) do
+    col = xs[j]; out[col.at] = m.pick(col, out[col.at]) end
+  return out end
+
+-- DE blend over cols. Per dim: skip (keep a) w/ prob 1-CR.
+-- Num: new = a + F*(b-c), WRAPPED to mu±4sd (not gaussian).
+-- Sym: prob-F pick b else a. "?": take a.
+function m.extrapolate(cols,a,b,c,F,CR,    out,va,vb,vc,v,lo,hi,span)
+  F  = F  or the.F
+  CR = CR or the.cr
+  out = {}
+  for i,v in ipairs(a) do out[i] = v end
+  for _,col in ipairs(cols) do
+    if rand() < CR then
+      va,vb,vc = a[col.at], b[col.at], c[col.at]
+      if va == "?" then out[col.at] = "?"
+      elseif col.mu then
+        if vb=="?" or vc=="?" then out[col.at] = va
+        else
+          v = va + F*(vb-vc)
+          lo, hi = col.mu - 4*col:spread(), col.mu + 4*col:spread()
+          span = hi - lo + 1E-32
+          out[col.at] = lo + (v - lo) % span end
+      else
+        out[col.at] = (rand() < F) and vb or va end end end
+  return out end
 
 -- ## Cut ------------------------------------------------------
 
@@ -343,10 +433,10 @@ function m.ystats(cols,rows,    midOf,out) --> tbl
   return out end
 
 -- mean disty (for sorting siblings); 0 for classify (no order)
-local function mu_disty(cols,rows) --> qty
+function m.mu_disty(cols,rows,  p) --> qty
   if cols.klass then return 0 end
   return m.adds(rows, Num.new(),
-                function(r) return m.disty(cols,r) end):mid() end
+                function(r) return m.disty(cols,r,p) end):mid() end
 
 -- collect tree rows into out{rows,just}; recurse on sorted kids.
 local function showRows(node,cols,depth,op,out,    row,a,b,kids)
@@ -356,8 +446,8 @@ local function showRows(node,cols,depth,op,out,    row,a,b,kids)
   l.push(row, ("|  "):rep(max(0,depth-1))..(op or "."))
   l.push(out.rows, row)
   if not node.leaf then
-    a = {node.left,  node.yes, mu_disty(cols, node.left.rows)}
-    b = {node.right, node.no,  mu_disty(cols, node.right.rows)}
+    a = {node.left,  node.yes, m.mu_disty(cols, node.left.rows)}
+    b = {node.right, node.no,  m.mu_disty(cols, node.right.rows)}
     kids = a[3] <= b[3] and {a,b} or {b,a}
     for _,k in ipairs(kids) do
       showRows(k[1], cols, depth+1,
@@ -378,14 +468,22 @@ function m.show(node,cols,    out,hdr,labs) --> nil
 -- ## eg -------------------------------------------------------
 local eg = {}
 
--- build 64 random rows w/ diagonal label for tree egs
-local function mock64(    n,gen) --> data
-  gen = function(    a,b)
+-- N random rows w/ nx X-cols + ylabel y-col.
+-- ylabel "class!" -> "lo"/"hi" by sum<nx/2; else rand() num.
+local function mock64(rows,nx,ylabel,    n,gen) --> data
+  rows, nx, ylabel = rows or 64, nx or 2, ylabel or "class!"
+  gen = function(    t,s)
     n = (n or 0) + 1
-    if n==1     then return {"X1","X2","class!"} end  -- header
-    if n <= 65  then                              -- 64 data rows
-      a,b = rand(),rand()
-      return {a, b, a+b<1 and "lo" or "hi"} end end
+    if n == 1 then
+      t = {}
+      for i=1,nx do t[i] = "X"..i end
+      t[nx+1] = ylabel
+      return t end
+    if n <= rows+1 then
+      t,s = {},0
+      for i=1,nx do t[i] = rand(); s = s + t[i] end
+      t[nx+1] = ylabel=="class!" and (s<nx/2 and "lo" or "hi") or rand()
+      return t end end
   return Data.new(gen) end
 
 -- iter csv rows after header (typed by csv coercion)
@@ -454,17 +552,67 @@ eg["--distx"] = function(    data,d1,d2)
     {"self=0", m.distx(data.cols,{1,1},{1,1},the.p), 0},
     {"d2>d1",  d2>d1, true}) end
 
-eg["--Cut"] = function(    data,c,cuts,ls,rs)
+-- split rows in half, train tree on budget, sort rest by leaf
+-- mean disty, fully eval top check, return best row + dxdy view.
+function m.smo(data,    d,rows,h,tr,te,trD,root,sorted) --> row,d
+  d    = data:dxdy()
+  rows = l.shuffle(l.slice(data.rows))
+  h    = floor(#rows/2)
+  tr   = l.slice(rows, 1,   the.budget)
+  te   = l.slice(rows, h+1)
+  trD  = data:clone(tr)
+  root = trD:tree()
+  sorted = l.keysort(te, function(r)
+    return m.mu_disty(trD.cols, m.relevant(root,r), the.p) end)
+  return l.keysort(l.slice(sorted, 1, the.check), d.y)[1], d end
+
+eg["--smo"] = function(    data,best,d,f)
+  f = io.open(l.path(the.train))
+  if f then f:close(); data = Data.new(l.csv(the.train))
+       else data = mock64(512, 15, "Y-") end
+  best, d = m.smo(data)
+  return l.chk({"win",           d.win(best),      50,100},
+               {"got best",      best ~= nil,       true},
+               {"win is number", type(d.win(best)), "number"},
+               {"win > 0",       d.win(best) > 0,   true}) end
+
+eg["--tri"] = function(    n,gen,data,rows,ok,a,b,c,dab,dbc,dac)
+  n = 0
+  gen = function(    t)
+    n = n + 1
+    if n == 1 then
+      t = {}; for i=1,64 do t[i] = "X"..i end; return t end
+    if n <= 513 then
+      t = {}; for i=1,64 do t[i] = rand() end; return t end end
+  data = Data.new(gen)
+  rows = data.rows
+  ok = 0
+  for _=1,128 do
+    a = rows[rand(#rows)]
+    b = rows[rand(#rows)]
+    c = rows[rand(#rows)]
+    dab = m.distx(data.cols,a,b,the.p)
+    dbc = m.distx(data.cols,b,c,the.p)
+    dac = m.distx(data.cols,a,c,the.p)
+    if dac <= dab + dbc + 1e-9 then ok = ok + 1 end end
+  return l.chk({"#rows", #rows, 512},
+               {"triangle 128/128", ok, 128}) end
+
+eg["--Cut"] = function(    data,c,cuts,ls,rs,was)
+  was, the.bins = the.bins, 2
   data = m.Data.new{{"X1","name"},
     {1,"a"},{2,"a"},{3,"b"},{4,"b"},{5,"c"}}
   c = data.cols.x[1]
   cuts = c:cuts(data.rows)
   ls,rs = cuts[1]:apply(data.rows, function(r) return r[1] end)
+  the.bins = was
   return l.chk(
-    {"some cuts", #cuts > 0, true},
-    {"split", #ls + #rs, 5}) end
+    {"some cuts", #cuts > 0,   true},
+    {"cut val",   cuts[1].val, 3},
+    {"split",     #ls + #rs,   5}) end
 
-eg["--bestCut"] = function(    data,rows,best,v,y)
+eg["--bestCut"] = function(    data,rows,best,v,y,was)
+  was, the.bins = the.bins, 10
   -- X1 drives class (flip~67); X2-X4 noise; best cut on X1.
   rows = {{"X1","X2","X3","X4","class!"}}
   for _=1,1000 do
@@ -474,13 +622,14 @@ eg["--bestCut"] = function(    data,rows,best,v,y)
   data = m.Data.new(rows)
   y    = function(r) return r[#r] end
   best = m.bestCut(data.cols, data.rows, y)
+  the.bins = was
   return l.chk(
     {"finds X1", best.txt, "X1"},
     {"cut ~67",  best.val, 67, 8}) end
 
 eg["--tree"] = function(    data,root,count,y)
   data = mock64()
-  y = function(r) return r[3] end
+  y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   m.show(root, data.cols)
   count = function(n) if n.leaf then return #n.rows end
@@ -489,7 +638,7 @@ eg["--tree"] = function(    data,root,count,y)
 
 eg["--relevant"] = function(    data,root,leaf,y)
   data = mock64()
-  y = function(r) return r[3] end
+  y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   leaf = m.relevant(root, {0.1, 0.1})
   return l.chk({"leaf range",
@@ -497,13 +646,14 @@ eg["--relevant"] = function(    data,root,leaf,y)
 
 eg["--show"] = function(    data,root,y)
   data = mock64()
-  y = function(r) return r[3] end
+  y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   m.show(root, data.cols); return true end
 
 eg["--poles"] = function(    data,a,b)
   data = mock64()
   a,b = m.poles(data:dxdy(), data.rows)
+  print(l.o(a), l.o(b))
   return l.chk({"a~=b", a ~= b, true},
                {"a in rows", a~=nil, true},
                {"b in rows", b~=nil, true}) end
@@ -531,7 +681,7 @@ eg["--body"] = function(    tmp,f,n)
 
 eg["--leafStats"] = function(    data,root,y,ls,depths)
   data = mock64()
-  y = function(r) return r[3] end
+  y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   ls = m.leafStats(root)
   depths = m.leafStats(root, function(_) return 1 end)
@@ -544,6 +694,52 @@ eg["--disty"] = function(    data,d1,d2)
   d1 = m.disty(data.cols, {1,40,1500}, the.p)
   d2 = m.disty(data.cols, {4,10,3000}, the.p)
   return l.chk({"dBest<dWorst", d1<d2, true}) end
+
+eg["--like"] = function(    s,n,lSym,lNum)
+  s = Sym.new("k"); for _,v in ipairs{"a","a","b"} do s:add(v) end
+  n = Num.new("Y");  for _,v in ipairs{1,2,3,4,5}     do n:add(v) end
+  lSym = m.like(s,"a",0.5)
+  lNum = m.like(n,3,0.5)
+  return l.chk({"sym a > 0", lSym > 0, true},
+               {"num at mu > 0", lNum > 0, true}) end
+
+eg["--likes"] = function(    data,a,b)
+  data = m.Data.new{{"X1","X2","class!"},
+    {1,1,"lo"},{1,2,"lo"},{2,1,"lo"},
+    {9,9,"hi"},{9,8,"hi"},{8,9,"hi"}}
+  a = m.likes(data, {1,1,"?"}, 6, 2)
+  b = m.likes(data, {9,9,"?"}, 6, 2)
+  return l.chk({"finite a", a==a and a > -math.huge, true},
+               {"finite b", b==b and b > -math.huge, true}) end
+
+eg["--pick"] = function(    s,n,vs,inRange,kk)
+  s = Sym.new("k"); for _,v in ipairs{"a","a","a","b"} do s:add(v) end
+  n = Num.new("Y"); for _,v in ipairs{1,2,3,4,5}        do n:add(v) end
+  vs = {a=0,b=0}
+  for _=1,200 do kk = m.pick(s); vs[kk] = vs[kk]+1 end
+  inRange = true
+  for _=1,100 do
+    local x = m.pick(n,3)
+    if x < n.mu - 4*n:spread() or x > n.mu + 4*n:spread() then
+      inRange = false end end
+  return l.chk({"sym a > b",   vs.a > vs.b,  true},
+               {"num in range", inRange,     true}) end
+
+eg["--picks"] = function(    data,row,out)
+  data = m.Data.new{{"X1","X2","Y-"},
+    {1,1,10},{2,2,20},{3,3,30},{4,4,40},{5,5,50}}
+  row = {3,3,30}
+  out = m.picks(data, row, 2)
+  return l.chk({"same len",   #out,        #row},
+               {"y unchanged", out[3],     row[3]}) end
+
+eg["--extrapolate"] = function(    data,a,b,c,out)
+  data = m.Data.new{{"X1","X2","Y-"},
+    {1,1,10},{2,2,20},{3,3,30},{4,4,40},{5,5,50}}
+  a,b,c = data.rows[1], data.rows[3], data.rows[5]
+  out = m.extrapolate(data.cols.x, a,b,c, the.F)
+  return l.chk({"len ok",   #out,             #a},
+               {"X1 moved", out[1] ~= a[1],   true}) end
 
 m.Sym, m.Num, m.Data, m.Cols = Sym,Num,Data,Cols
 l.boot(eg,b4,"lull",help)
