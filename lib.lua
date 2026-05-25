@@ -14,6 +14,7 @@ local help = [[
 ## egs
   --sort      sort asc/desc
   --list      dict values -> list
+  --tabulate  rows as aligned table
   --welford   online n,mu,m2
   --mode      mode of dict
   --sd        stdev from n,m2
@@ -62,6 +63,20 @@ function m.kap(t,fn,    u) --> u
 -- dict values as list
 function m.list(t,    u) --> u
   u={}; for _,v in pairs(t) do u[1+#u]=v end; return u end
+
+-- print rows[i]={cell,...} with per-col max widths.
+-- just[c]="<" left-pad else right-pad. Cells stringified + joined.
+function m.tabulate(rows,just,    w,line,s) --> nil
+  w = {}
+  for _,row in ipairs(rows) do
+    for c,cell in ipairs(row) do
+      w[c] = math.max(w[c] or 0, #tostring(cell)) end end
+  for _,row in ipairs(rows) do line={}
+    for c,cell in ipairs(row) do s = tostring(cell)
+      if just[c]=="<"
+      then line[c] = s..(" "):rep(w[c]-#s)
+      else line[c] = (" "):rep(w[c]-#s)..s end end
+    print(table.concat(line," ")) end end
 
 -- col values at index `at`, skipping "?" -> new list
 function m.values(rows,at) --> u
@@ -392,6 +407,13 @@ eg["--list"] = function(    u)
   return m.chk({"#",  #u,   3},
                {"min", u[1], 1},
                {"max", u[3], 3}) end
+
+eg["--tabulate"] = function()
+  m.tabulate({{"name","age","note"},
+              {"Alice","30","short"},
+              {"Bob","9","longer note here"}},
+             {"<",">","<"})
+  return true end
 
 eg["--welford"] = function(    n,mu,m2)
   n,mu,m2 = 0,0,0

@@ -203,6 +203,13 @@ subtitle, short URL, Files TOC.
 TOC anchors: gist format `#file-<name>-<ext>` (lowercase,
 dots/punct stripped).
 
+## Section markers
+Two levels:
+- `-- ## name ----` subsection (groups related funcs; LoB)
+- `-- @@ name ----` **column break** for `make pdf`. Place at the
+  start of each PDF column-group (multiple `-- ##` may share one
+  column). Awk in pdf target inserts `\f` here; line itself stripped.
+
 ## Makefile
 - Modeline `# vim: ts=2 sw=2 sts=2 et :` + `SHELL := /bin/bash`
 - Self-doc: `target: ## desc` parsed by `help` (gawk)

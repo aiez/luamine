@@ -39,6 +39,12 @@ local min,max,rand = math.min, math.max, math.random
 local l = require"lib"
 local the = l.the
 
+-- Forward-decl Cut + its ops so Sym.cuts/Num.cuts (above Cut) compile
+local Cut = {}
+local function eq(a,b) return a==b end
+local function le(a,b) return a<=b end
+
+-- @@ summaries -----------------------------------------------
 -- ## Sym ------------------------------------------------------
 
 -- ctor for Sym col
@@ -59,6 +65,16 @@ function Sym.mid(i) --> v
 -- entropy = spread
 function Sym.spread(i) --> qty
   return l.ent(i.has) end
+
+-- one cut per unique value seen, one-vs-rest (x==v)
+function Sym.cuts(i,rows,    seen,cuts,x) --> tbl
+  seen,cuts = {},{}
+  for _,r in ipairs(rows) do x = r[i.at]
+    if x~="?" then seen[x] = true end end
+  for v in pairs(seen) do
+    l.push(cuts, l.new(Cut, {at=i.at, op=eq, val=v,
+       yes="==", no="~=", mid=i:mid(), txt=i.txt})) end
+  return cuts end
 
 -- ## Num ------------------------------------------------------
 
@@ -89,6 +105,22 @@ function Num.norm(i,v) --> qty
   v = (v - i.mu) / (i:spread() + 1E-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
 
+-- sort row values, emit bins-1 percentile cuts (x<=v).
+-- Dedup: skip if same val as previous cut.
+function Num.cuts(i,rows,    vs,n,cuts,v,prev) --> tbl
+  vs = {}
+  for _,r in ipairs(rows) do
+    if r[i.at]~="?" then l.push(vs, r[i.at]) end end
+  if #vs < 2 then return {} end
+  l.sort(vs); n,cuts = #vs, {}
+  for j = 1, the.bins-1 do
+    v = vs[max(1, floor(j * n / the.bins))]
+    if v ~= prev then
+      l.push(cuts, l.new(Cut, {at=i.at, op=le, val=v,
+         yes="<=", no=">", mid=i:mid(), txt=i.txt}))
+      prev = v end end
+  return cuts end
+
 -- ## adds -----------------------------------------------------
 
 -- fold src (list OR iterator-fn) into accumulator; fn maps item.
@@ -101,6 +133,7 @@ function m.adds(src,it,fn) --> it
          it:add(fn and fn(x) or x) end end
   return it end
 
+-- @@ shape ---------------------------------------------------
 -- ## Cols -----------------------------------------------------
 
 -- parse header names -> Cols{names,all,x,y,klass}. Caps=Num else
@@ -155,6 +188,7 @@ function Data.dxdy(i,p) --> tbl
     x = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
     y = function(r)     return m.disty(i.cols,r,p)     end } end
 
+-- @@ split ---------------------------------------------------
 -- ## dist -----------------------------------------------------
 
 -- Minkowski dist over x cols
@@ -189,10 +223,7 @@ function m.near(cols,query,rows,  p) --> rows
 
 -- single split test on col `at`: op(row[at], val) -> bool.
 -- Carries col mid (impute "?") + txt + display labels yes/no.
-local Cut = {}
-
-local function eq(a,b) return a==b end
-local function le(a,b) return a<=b end
+-- (Cut decl hoisted to top so Sym.cuts/Num.cuts can use it.)
 
 -- partition rows on cut; "?" imputed via cut.mid. Side rows +
 -- y-summaries for both halves. Sumr defaults to Sym.new.
@@ -213,34 +244,6 @@ function Cut.score(i,rows,y,Sumr,    ls,rs,lsum,rsum) --> qty
   return (lsum.n*lsum:spread() + rsum.n*rsum:spread())
        / (lsum.n + rsum.n) end
 
--- ## cut emitters ---------------------------------------------
-
--- Sym: one cut per unique value seen, one-vs-rest (x==v)
-function Sym.cuts(i,rows,    seen,cuts,x) --> tbl
-  seen,cuts = {},{}
-  for _,r in ipairs(rows) do x = r[i.at]
-    if x~="?" then seen[x] = true end end
-  for v in pairs(seen) do
-    l.push(cuts, l.new(Cut, {at=i.at, op=eq, val=v,
-       yes="==", no="~=", mid=i:mid(), txt=i.txt})) end
-  return cuts end
-
--- Num: sort row values, emit bins-1 percentile cuts (x<=v).
--- Dedup: skip if same val as previous cut.
-function Num.cuts(i,rows,    vs,n,cuts,v,prev) --> tbl
-  vs = {}
-  for _,r in ipairs(rows) do
-    if r[i.at]~="?" then l.push(vs, r[i.at]) end end
-  if #vs < 2 then return {} end
-  l.sort(vs); n,cuts = #vs, {}
-  for j = 1, the.bins-1 do
-    v = vs[max(1, floor(j * n / the.bins))]
-    if v ~= prev then
-      l.push(cuts, l.new(Cut, {at=i.at, op=le, val=v,
-         yes="<=", no=">", mid=i:mid(), txt=i.txt}))
-      prev = v end end
-  return cuts end
-
 -- best cut across all x cols
 function m.bestCut(cols,rows,y,Sumr,    best,score,s) --> cut|nil
   best,score = nil, math.huge
@@ -250,7 +253,8 @@ function m.bestCut(cols,rows,y,Sumr,    best,score,s) --> cut|nil
       if s<score then best,score = cut,s end end end
   return best end
 
--- ## Tree -----------------------------------------------------
+-- @@ tree build ----------------------------------------------
+-- ## Tree (build) ---------------------------------------------
 
 -- generic greedy bi-tree. pick(rows)->y,Sumr or nil to stop.
 -- best cut divides rows; recurse while both sides >= leaf.
@@ -297,6 +301,9 @@ function Data.ftree(i,leaf,p,cap,    d) --> tbl
       y = function(r) return d.x(r,a) - d.x(r,b) end
       return y, Num.new end) end
 
+-- @@ tree use ------------------------------------------------
+-- ## Tree (use) -----------------------------------------------
+
 -- descend tree until leaf; "?" imputed via cut.mid
 function m.relevant(node,row,    x) --> rows
   while not node.leaf do
@@ -315,27 +322,25 @@ function m.leafStats(node,fn,ls) --> num
        m.leafStats(node.right,fn,ls) end
   return ls end
 
-local function pad(s) return ("%8s"):format(s) end
+-- y-col header as list: klass txt (classify) | y-cols + "disty"
+function m.ylabel(cols,    out) --> tbl
+  if cols.klass then return {cols.klass.txt} end
+  out = l.map(cols.y, function(c) return c.txt end)
+  out[1+#out] = "disty"
+  return out end
 
--- y-col header: klass txt (classify) | per-goal txts + "disty"
-function m.ylabel(cols,    out) --> str
-  if cols.klass then return pad(cols.klass.txt) end
-  out = l.map(cols.y, function(c) return pad(c.txt) end)
-  out[1+#out] = pad("disty")
-  return table.concat(out," ") end
-
--- y-stats: klass mode (classify) | per-goal means + disty mean
-function m.ystats(cols,rows,    midOf,out) --> str
+-- y-stats as list: klass mode (classify) | y-means + disty mean
+function m.ystats(cols,rows,    midOf,out) --> tbl
   midOf = function(K,get)
-    return pad(l.o(m.adds(rows, K(), get):mid())) end
+    return l.o(m.adds(rows, K(), get):mid()) end
   if cols.klass then
-    return midOf(Sym.new,
-                 function(r) return r[cols.klass.at] end) end
+    return {midOf(Sym.new,
+                  function(r) return r[cols.klass.at] end)} end
   out = l.map(cols.y, function(c)
     return midOf(Num.new, function(r) return r[c.at] end) end)
   out[1+#out] = midOf(Num.new,
                       function(r) return m.disty(cols,r) end)
-  return table.concat(out," ") end
+  return out end
 
 -- mean disty (for sorting siblings); 0 for classify (no order)
 local function mu_disty(cols,rows) --> qty
@@ -343,22 +348,32 @@ local function mu_disty(cols,rows) --> qty
   return m.adds(rows, Num.new(),
                 function(r) return m.disty(cols,r) end):mid() end
 
--- print tree: n + ystats + indent + rule. Children sorted by
--- mean disty (best/lowest first). Header on 1st call.
-function m.show(node,cols,depth,op,    kids,a,b) --> nil
-  depth = depth or 0
-  if depth==0 then
-    print(("%4s %s %s"):format("n", m.ylabel(cols), "tree")) end
-  print(("%4d %s %s%s"):format(#node.rows,
-        m.ystats(cols, node.rows),
-        ("|  "):rep(max(0,depth-1)), op or "."))
+-- collect tree rows into out{rows,just}; recurse on sorted kids.
+local function showRows(node,cols,depth,op,out,    row,a,b,kids)
+  row = {tostring(#node.rows)}
+  for _,v in ipairs(m.ystats(cols, node.rows)) do
+    l.push(row, v) end
+  l.push(row, ("|  "):rep(max(0,depth-1))..(op or "."))
+  l.push(out.rows, row)
   if not node.leaf then
     a = {node.left,  node.yes, mu_disty(cols, node.left.rows)}
     b = {node.right, node.no,  mu_disty(cols, node.right.rows)}
     kids = a[3] <= b[3] and {a,b} or {b,a}
     for _,k in ipairs(kids) do
-      m.show(k[1], cols, depth+1,
-             node.txt.." "..k[2].." "..l.o(node.val)) end end end
+      showRows(k[1], cols, depth+1,
+               node.txt.." "..k[2].." "..l.o(node.val), out) end end end
+
+-- print tree as aligned table; right-align nums, left-align tree col
+function m.show(node,cols,    out,hdr,labs) --> nil
+  out  = {rows={}, just={">"}}
+  hdr  = {"n"}
+  labs = m.ylabel(cols)
+  for _,v in ipairs(labs) do
+    l.push(hdr, v); l.push(out.just, ">") end
+  l.push(hdr, "tree"); l.push(out.just, "<")
+  l.push(out.rows, hdr)
+  showRows(node, cols, 0, nil, out)
+  l.tabulate(out.rows, out.just) end
 
 -- ## eg -------------------------------------------------------
 local eg = {}

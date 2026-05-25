@@ -197,16 +197,17 @@ $(HOME)/tmp/ltree_%.txt: $(strip $(LU))/%.csv ## cv-nums on LU/%.csv -> ~/tmp
 	@$(MAKE) -s cv-nums DATA=$< > $@ 2>&1
 	@echo "wrote $@"
 
-~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps
+~/tmp/%.pdf : %.lua Makefile ## lua -> pdf via a2ps (cols split on `-- ##`)
 	$(call need,a2ps,pdf)
 	$(call need,ps2pdf,pdf)
 	@mkdir -p ~/tmp
 	@echo "pdfing : $@ ..."
 	@D=$$(mktemp -d); trap "rm -rf $$D" EXIT; \
 	 mkdir -p $$D/.a2ps; echo "$$LUASSH" > $$D/.a2ps/lua.ssh; \
+	 awk '/^-- @@/ {if (NR>1) printf "\f"; next} {print}' $< | \
 	 HOME=$$D a2ps -Bj --$(Orient) --line-numbers=1 --highlight-level=normal \
 	      --borders=no --pro=color --right-footer="" --left-footer="" \
 	      --pretty-print=lua --footer="page %p." -M letter \
 	      --font-size=$(Font) --columns $(Cols) \
-	      -o - $< | ps2pdf - $@
+	      -o - | ps2pdf - $@
 	@$(OPEN) $@
