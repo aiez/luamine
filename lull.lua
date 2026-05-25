@@ -309,6 +309,7 @@ function m.extrapolate(cols,a,b,c,F,CR,    out,va,vb,vc,v,lo,hi,span)
         out[col.at] = (rand() < F) and vb or va end end end
   return out end
 
+-- @@ cut -----------------------------------------------
 -- ## Cut ------------------------------------------------------
 
 -- single split test on col `at`: op(row[at], val) -> bool.
@@ -343,7 +344,6 @@ function m.bestCut(cols,rows,y,Sumr,    best,score,s) --> cut|nil
       if s<score then best,score = cut,s end end end
   return best end
 
--- @@ tree build ----------------------------------------------
 -- ## Tree (build) ---------------------------------------------
 
 -- generic greedy bi-tree. pick(rows)->y,Sumr or nil to stop.
@@ -741,6 +741,7 @@ eg["--extrapolate"] = function(    data,a,b,c,out)
   return l.chk({"len ok",   #out,             #a},
                {"X1 moved", out[1] ~= a[1],   true}) end
 
+-- ## Start ---------------------------------------------------
 m.Sym, m.Num, m.Data, m.Cols = Sym,Num,Data,Cols
 l.boot(eg,b4,"lull",help)
 return m
