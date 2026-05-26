@@ -14,9 +14,10 @@ https://opensource.org/licenses/MIT -->
 
 ### Files
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
-- [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, ...)
+- [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
+- [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls)
 - [ltree.lua](#file-ltree-lua) — tree train/test (nums=regress, syms=classify)
-- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv targets
+- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, lull_acq targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
 
 ### Stubs (planned apps, headers only, bodies TBD)
