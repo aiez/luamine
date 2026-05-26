@@ -31,6 +31,8 @@ local help = [[
   --ls         local search (1+1)
   --bob        split + acquire + tree + check -> best row
   --acq        batch CLI: 1 csv -> "win disty file"
+  --sample     gen N synth rows via ftree + DE per leaf
+  --anomaly    ftree + 1-NN-in-leaf distance
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m   = {}
@@ -177,6 +179,39 @@ function m.acquire(data,score,budget,start,
     unlab = l.slice(top, 2)
     capBest(best, rest, lab) end
   return lab end
+
+-- ## sample / anomaly (ftree-based) ---------------------------
+
+-- collect leaf nodes via recursive walk.
+local function leaves(node,out)
+  out = out or {}
+  if node.leaf then out[1+#out] = node
+  else leaves(node.left, out); leaves(node.right, out) end
+  return out end
+
+-- gen N synth rows. Build ftree, pick leaf, DE-extrapolate 3
+-- leaf rows. Repeats till N rows generated.
+function m.sample(data,N,    tree,leafs,out,leaf,rs) --> rows
+  N      = N or 100
+  tree   = data:ftree()
+  leafs  = leaves(tree)
+  out    = {}
+  while #out < N do
+    leaf = leafs[rand(#leafs)]
+    if #leaf.rows >= 3 then
+      rs = l.anys(leaf.rows, 3)
+      out[1+#out] = lull.extrapolate(data.cols.x,
+                                     rs[1], rs[2], rs[3], the.F) end end
+  return out end
+
+-- anomaly detector. Returns closure: row -> dist-to-1NN-in-leaf.
+-- Caller compares to threshold. Tree built once.
+function m.anomalyDetector(data,    tree) --> fn(row)->qty
+  tree = data:ftree()
+  return function(row,    leaf,nn)
+    leaf = lull.relevant(tree, row)
+    nn   = lull.near(data.cols, row, leaf, the.p)[1]
+    return nn and lull.distx(data.cols, row, nn, the.p) or huge end end
 
 -- ## bob: active-tree-check pipeline ---------------------------
 
@@ -356,6 +391,22 @@ eg["--acquire"] = function(    data,lab,was)
   lab = m.acquire(data, m.acquireBayes)
   the.start = was
   return l.chk({"labeled grew", #lab.rows > 10, true}) end
+
+eg["--sample"] = function(    data,synth)
+  data = pickData()
+  synth = m.sample(data, 50)
+  return l.chk({"n synth", #synth, 50},
+               {"row len", #synth[1], #data.cols.all}) end
+
+eg["--anomaly"] = function(    data,det,d,outlier,known)
+  data = pickData()
+  det = m.anomalyDetector(data)
+  known = data.rows[1]
+  d = det(known)
+  outlier = {}; for i,c in ipairs(data.cols.all) do
+    outlier[i] = c.mu and 1E6 or known[i] end
+  return l.chk({"known close", d < 0.5, true},
+               {"outlier far", det(outlier) > d, true}) end
 
 eg["--bob"] = function(    data,best,d)
   data = pickData()
