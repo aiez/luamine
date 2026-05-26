@@ -71,7 +71,7 @@ function m.list(t,    u) --> u
   u={}; for _,v in pairs(t) do u[1+#u]=v end; return u end
 
 -- print rows[i]={cell,...} with per-col max widths.
--- just[c]="<" left-pad else right-pad. Cells stringified + joined.
+-- just[c]="<" left-pad else right-pad. Cells stringified.
 function m.tabulate(rows,just,    w,line,s) --> nil
   w = {}
   for _,row in ipairs(rows) do

@@ -51,7 +51,7 @@ local min,max,rand = math.min, math.max, math.random
 local l = require"lib"
 local the = l.the
 
--- Forward-decl Cut + its ops so Sym.cuts/Num.cuts (above Cut) compile
+-- Forward-decl Cut + ops so Sym.cuts/Num.cuts compile
 local Cut = {}
 local function eq(a,b) return a==b end
 local function le(a,b) return a<=b end
@@ -205,7 +205,8 @@ function Data.dxdy(i,p,    y,lo,mid,sd,prep) --> tbl
     t   = l.sort(l.map(i.rows, y))
     n   = #t; ten = floor(n/10)
     lo, mid = t[1], t[max(1, floor(n/2))]
-    sd  = ten>0 and (t[max(1,9*ten)] - t[max(1,ten)])/2.56 or 0 end
+    sd  = ten>0
+          and (t[max(1,9*ten)] - t[max(1,ten)])/2.56 or 0 end
   return {
     x   = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
     y   = y,
@@ -255,7 +256,8 @@ function m.near(cols,query,rows,  p) --> rows
 -- Sym: m-estimate w/ k smoothing. Num: gaussian pdf.
 function m.like(col,v,prior,    sd,z) --> qty
   if not col.mu then              -- Sym
-    return ((col.has[v] or 0) + the.k*prior) / (col.n + the.k) end
+    return ((col.has[v] or 0) + the.k*prior)
+           / (col.n + the.k) end
   sd = col:spread() + 1E-32; z = 2 * sd * sd
   return exp(-(v-col.mu)^2 / z) / sqrt(pi * z) end
 
@@ -274,7 +276,7 @@ function m.likes(data,row,nRows,nKlasses,  prior,out,v) --> qty
 -- ## pick / mutate --------------------------------------------
 
 -- sample new col value. Sym: weighted by freq.
--- Num: gauss-around-v ± sd, CLAMPED to mu±3sd (no wrap; gauss).
+-- Num: gauss-around-v ± sd, CLAMPED to mu±3sd (gauss).
 function m.pick(col,v,   tmp,lo,hi,new) --> v
   if not col.mu then return l.pickDict(col.has) end
   tmp = (v and v ~= "?") and v or col.mu
@@ -293,9 +295,10 @@ function m.picks(data,row,n,    out,xs,col) --> row
   return out end
 
 -- DE blend over cols. Per dim: skip (keep a) w/ prob 1-CR.
--- Num: new = a + F*(b-c), WRAPPED to mu±4sd (not gaussian).
+-- Num: new = a + F*(b-c), WRAPPED to mu±4sd (not gauss).
 -- Sym: prob-F pick b else a. "?": take a.
-function m.extrapolate(cols,a,b,c,F,CR,    out,va,vb,vc,v,lo,hi,span)
+function m.extrapolate(cols,a,b,c,F,CR,
+                       out,va,vb,vc,v,lo,hi,span)
   F  = F  or the.F
   CR = CR or the.cr
   out = {}
@@ -308,7 +311,8 @@ function m.extrapolate(cols,a,b,c,F,CR,    out,va,vb,vc,v,lo,hi,span)
         if vb=="?" or vc=="?" then out[col.at] = va
         else
           v = va + F*(vb-vc)
-          lo, hi = col.mu - 4*col:spread(), col.mu + 4*col:spread()
+          lo = col.mu - 4*col:spread()
+          hi = col.mu + 4*col:spread()
           span = hi - lo + 1E-32
           out[col.at] = lo + (v - lo) % span end
       else
@@ -442,7 +446,7 @@ function m.ystats(cols,rows,    midOf,out) --> tbl
 function m.mu_disty(cols,rows,  p) --> qty
   if cols.klass then return 0 end
   return m.adds(rows, Num.new(),
-                function(r) return m.disty(cols,r,p) end):mid() end
+    function(r) return m.disty(cols,r,p) end):mid() end
 
 -- collect tree rows into out{rows,just}; recurse on sorted kids.
 local function showRows(node,cols,depth,op,out,    row,a,b,kids)
@@ -457,9 +461,10 @@ local function showRows(node,cols,depth,op,out,    row,a,b,kids)
     kids = a[3] <= b[3] and {a,b} or {b,a}
     for _,k in ipairs(kids) do
       showRows(k[1], cols, depth+1,
-               node.txt.." "..k[2].." "..l.o(node.val), out) end end end
+        node.txt.." "..k[2].." "..l.o(node.val), out)
+    end end end
 
--- print tree as aligned table; right-align nums, left-align tree col
+-- tree as aligned table; right-align nums, left tree col
 function m.show(node,cols,    out,hdr,labs) --> nil
   out  = {rows={}, just={">"}}
   hdr  = {"n"}
@@ -488,7 +493,8 @@ local function mock64(rows,nx,ylabel,    n,gen) --> data
     if n <= rows+1 then
       t,s = {},0
       for i=1,nx do t[i] = rand(); s = s + t[i] end
-      t[nx+1] = ylabel=="class!" and (s<nx/2 and "lo" or "hi") or rand()
+      t[nx+1] = ylabel=="class!"
+                  and (s<nx/2 and "lo" or "hi") or rand()
       return t end end
   return Data.new(gen) end
 
@@ -678,8 +684,10 @@ eg["--disty"] = function(    data,d1,d2)
   return l.chk({"dBest<dWorst", d1<d2, true}) end
 
 eg["--like"] = function(    s,n,lSym,lNum)
-  s = Sym.new("k"); for _,v in ipairs{"a","a","b"} do s:add(v) end
-  n = Num.new("Y");  for _,v in ipairs{1,2,3,4,5}     do n:add(v) end
+  s = Sym.new("k")
+  for _,v in ipairs{"a","a","b"} do s:add(v) end
+  n = Num.new("Y")
+  for _,v in ipairs{1,2,3,4,5}   do n:add(v) end
   lSym = m.like(s,"a",0.5)
   lNum = m.like(n,3,0.5)
   return l.chk({"sym a > 0", lSym > 0, true},
@@ -695,8 +703,10 @@ eg["--likes"] = function(    data,a,b)
                {"finite b", b==b and b > -huge, true}) end
 
 eg["--pick"] = function(    s,n,vs,inRange,kk)
-  s = Sym.new("k"); for _,v in ipairs{"a","a","a","b"} do s:add(v) end
-  n = Num.new("Y"); for _,v in ipairs{1,2,3,4,5}        do n:add(v) end
+  s = Sym.new("k")
+  for _,v in ipairs{"a","a","a","b"} do s:add(v) end
+  n = Num.new("Y")
+  for _,v in ipairs{1,2,3,4,5}       do n:add(v) end
   vs = {a=0,b=0}
   for _=1,200 do kk = m.pick(s); vs[kk] = vs[kk]+1 end
   inRange = true
