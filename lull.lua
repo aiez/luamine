@@ -2,7 +2,7 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local help = [[
-# AI primitives: Num, Sym, Cols, dist, tree, smo
+# AI primitives: Num, Sym, Cols, dist, tree
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
 ## options
   -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
@@ -12,8 +12,7 @@ local help = [[
   --leaf=3     stop recursion when #rows < leaf
   --p=2        default Minkowski exponent for dist
   --cap=2048   ftree row-sample size before build
-  --budget=32  label budget for tree training half
-  --check=4    top-N candidates to fully evaluate
+  --budget=32  label budget for active acquire loop
   --k=1        Bayes Laplace/Lidstone smoothing
   --m=2        Bayes m-estimate prior weight
   --F=0.5      DE extrapolate scale
@@ -37,7 +36,6 @@ local help = [[
   --body       iter csv rows (skip header)
   --leafStats  per-leaf fn folded into Num
   --show       print tree as if/else rules
-  --smo        split rows; tree on half; check top N of rest
   --like       Bayes likelihood (Sym m-est / Num gauss)
   --likes      log-sum-likes over x cols
   --pick       sample new col value
@@ -67,8 +65,9 @@ local Sym = {}
 function Sym.new(s,at) --> sym
   return l.new(Sym, {at=at or 0, txt=s or "", n=0, has={}}) end
 
--- bump count for v with weight w
+-- bump count for v with weight w; skip "?" and nil.
 function Sym.add(i,v,    w) --> nil
+  if v=="?" or v==nil then return end
   w = w or 1
   i.n, i.has[v] = i.n + w, w + (i.has[v] or 0) end
 
@@ -99,9 +98,9 @@ function Num.new(s,at) --> num
   return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
                      goal=(s or ""):find"-$" and 0 or 1}) end
 
--- welford update; skip "?"
+-- welford update; skip "?" and nil
 function Num.add(i,v,w) --> v
-  if v=="?" then return v end
+  if v=="?" or v==nil then return v end
   i.n,i.mu,i.m2 = l.welford(v, i.n, i.mu, i.m2, w)
   return v end
 
@@ -198,18 +197,25 @@ function Data.clone(i,rows) --> data
 -- Bake p once; callers use d.x / d.y / d.win, no p.
 -- win = int(100 * (1 - (y(r)-lo)/(mid-lo))): 100=best, 0=median.
 -- lo/mid computed lazily on first win() call (needs Num y cols).
-function Data.dxdy(i,p,    y,lo,mid,prep) --> tbl
+function Data.dxdy(i,p,    y,lo,mid,sd,prep) --> tbl
   p = p or the.p
   y = function(r) return m.disty(i.cols,r,p) end
-  prep = function(    t)
+  prep = function(    t,n,ten)
     if lo then return end
-    t = l.sort(l.map(i.rows, y))
-    lo, mid = t[1], t[floor(#t/2)] end
+    t   = l.sort(l.map(i.rows, y))
+    n   = #t; ten = floor(n/10)
+    lo, mid = t[1], t[max(1, floor(n/2))]
+    sd  = ten>0 and (t[max(1,9*ten)] - t[max(1,ten)])/2.56 or 0 end
   return {
     x   = function(r1,r2) return m.distx(i.cols,r1,r2,p) end,
     y   = y,
-    win = function(r)
-      prep(); return floor(100*(1-(y(r)-lo)/(mid-lo))) end } end
+    win = function(r,    x,rng)
+      prep()
+      x = y(r)
+      if x < lo + 0.35*sd then x = lo end   -- clamp near-best
+      rng = mid - lo
+      if rng == 0 then return 100 end
+      return max(-100, floor(100*(1-(x-lo)/rng))) end } end
 
 -- @@ split ---------------------------------------------------
 -- ## dist -----------------------------------------------------
@@ -551,30 +557,6 @@ eg["--distx"] = function(    data,d1,d2)
   return l.chk(
     {"self=0", m.distx(data.cols,{1,1},{1,1},the.p), 0},
     {"d2>d1",  d2>d1, true}) end
-
--- split rows in half, train tree on budget, sort rest by leaf
--- mean disty, fully eval top check, return best row + dxdy view.
-function m.smo(data,    d,rows,h,tr,te,trD,root,sorted) --> row,d
-  d    = data:dxdy()
-  rows = l.shuffle(l.slice(data.rows))
-  h    = floor(#rows/2)
-  tr   = l.slice(rows, 1,   the.budget)
-  te   = l.slice(rows, h+1)
-  trD  = data:clone(tr)
-  root = trD:tree()
-  sorted = l.keysort(te, function(r)
-    return m.mu_disty(trD.cols, m.relevant(root,r), the.p) end)
-  return l.keysort(l.slice(sorted, 1, the.check), d.y)[1], d end
-
-eg["--smo"] = function(    data,best,d,f)
-  f = io.open(l.path(the.train))
-  if f then f:close(); data = Data.new(l.csv(the.train))
-       else data = mock64(512, 15, "Y-") end
-  best, d = m.smo(data)
-  return l.chk({"win",           d.win(best),      50,100},
-               {"got best",      best ~= nil,       true},
-               {"win is number", type(d.win(best)), "number"},
-               {"win > 0",       d.win(best) > 0,   true}) end
 
 eg["--tri"] = function(    n,gen,data,rows,ok,a,b,c,dab,dbc,dac)
   n = 0

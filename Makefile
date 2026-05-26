@@ -151,6 +151,13 @@ end style
 endef
 export LUASSH
 
+CSVS = ls $(HOME)/gits/moot/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
+
+~/tmp/lull_acq.log: ## run --acq on all moot/optimize csvs
+	@mkdir -p ~/tmp
+	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --acq' | tee $@
+	@cut -d \  -f 3 $@ | sort -n | fmt -71
+
 DATA ?= auto.csv             # for cv-syms, cv-nums
 M    ?= 5                    # for cv-syms, cv-nums
 N    ?= 5                    # for cv-syms, cv-nums
