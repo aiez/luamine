@@ -15,14 +15,6 @@ https://opensource.org/licenses/MIT -->
 ### Files
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
-- [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls)
-- [ltree.lua](#file-ltree-lua) — tree train/test (nums=regress, syms=classify)
+- [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls, sample, anomaly)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, lull_acq targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
-
-### Stubs (planned apps, headers only, bodies TBD)
-- [lnn.lua](#file-lnn-lua) — k-nearest-neighbors (classify/regress)
-- [lmeans.lua](#file-lmeans-lua) — kmeans cluster (kmeans++ seed)
-- [layes.lua](#file-layes-lua) — naive bayes classify
-- [lample.lua](#file-lample-lua) — sample/synth (smote/diverse/centralize/random)
-- [lnomaly.lua](#file-lnomaly-lua) — anomaly / outlier detection
