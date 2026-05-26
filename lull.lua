@@ -46,9 +46,9 @@ local help = [[
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
-local floor,exp,abs,log,sqrt,pi =
+local floor,exp,abs,log,sqrt,pi,huge =
         math.floor, math.exp, math.abs,
-        math.log,   math.sqrt, math.pi
+        math.log,   math.sqrt, math.pi, math.huge
 local min,max,rand = math.min, math.max, math.random
 local l = require"lib"
 local the = l.the
@@ -331,13 +331,13 @@ function Cut.apply(i,rows,y,Sumr,    ls,rs,lsum,rsum,x) --> 4
 -- expected (n-weighted) y-spread after applying cut
 function Cut.score(i,rows,y,Sumr,    ls,rs,lsum,rsum) --> qty
   ls,rs,lsum,rsum = i:apply(rows,y,Sumr)
-  if #ls==0 or #rs==0 then return math.huge end
+  if #ls==0 or #rs==0 then return huge end
   return (lsum.n*lsum:spread() + rsum.n*rsum:spread())
        / (lsum.n + rsum.n) end
 
 -- best cut across all x cols
 function m.bestCut(cols,rows,y,Sumr,    best,score,s) --> cut|nil
-  best,score = nil, math.huge
+  best,score = nil, huge
   for _,c in ipairs(cols.x) do
     for _,cut in ipairs(c:cuts(rows)) do
       s = cut:score(rows,y,Sumr)
@@ -709,8 +709,8 @@ eg["--likes"] = function(    data,a,b)
     {9,9,"hi"},{9,8,"hi"},{8,9,"hi"}}
   a = m.likes(data, {1,1,"?"}, 6, 2)
   b = m.likes(data, {9,9,"?"}, 6, 2)
-  return l.chk({"finite a", a==a and a > -math.huge, true},
-               {"finite b", b==b and b > -math.huge, true}) end
+  return l.chk({"finite a", a==a and a > -huge, true},
+               {"finite b", b==b and b > -huge, true}) end
 
 eg["--pick"] = function(    s,n,vs,inRange,kk)
   s = Sym.new("k"); for _,v in ipairs{"a","a","a","b"} do s:add(v) end

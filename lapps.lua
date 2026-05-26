@@ -18,6 +18,7 @@ local help = [[
   --cx=0.5         GA crossover prob (uses extrapolate)
   --mut=0.2        GA mutation rate (frac of x-cols)
   --de_iter=30     DE iterations
+  --budget1=1000   oneplus1/sa/ls eval budget
 ## egs
   --kmeans     kmeans cluster
   --kpp        kmeans++ centroid pick
@@ -25,13 +26,17 @@ local help = [[
   --acquire    active learning (Bayes scorer)
   --ga         genetic algorithm
   --de         differential evolution
+  --sa         simulated annealing (1+1)
+  --ls         local search (1+1)
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m   = {}
 local l   = require"lib"
 local lull = require"lull"
 local the = l.the
-local floor, min, max, rand = math.floor, math.min, math.max, math.random
+local floor, min, max, rand, huge, sqrt, exp =
+        math.floor, math.min, math.max,
+        math.random, math.huge, math.sqrt, math.exp
 
 local Sym, Num, Data = lull.Sym, lull.Num, lull.Data
 
@@ -62,22 +67,17 @@ local function pickData(nRow,nx) --> data
 -- ## cluster: kmeans / kpp ------------------------------------
 
 -- group rows around centroids; return list of Data clusters.
-function m.kmeans(data,k,iter,cents,    rows,out,j,best,bd,dist)
-  rows = data.rows
-  k    = k    or the.k_cluster
-  iter = iter or the.iter
-  cents = cents or l.anys(rows, k)
+function m.kmeans(data,k,iter,cents,    out) --> out
+  k,iter = k or the.k_cluster, iter or the.iter
+  cents  = cents or l.anys(data.rows, k)
   for _=1,iter do
-    out = {}; for i=1,#cents do out[i] = data:clone() end
-    for _,r in ipairs(rows) do
-      best, bd = 1, math.huge
-      for j=1,#cents do
-        dist = lull.distx(data.cols, cents[j], r, the.p)
-        if dist < bd then best, bd = j, dist end end
-      out[best]:add(r) end
+    out = l.map(cents, function() return data:clone() end)
+    for _,r in ipairs(data.rows) do
+      out[l.argmin(cents, function(c)
+        return lull.distx(data.cols,c,r,the.p) end)]:add(r) end
     cents = {}
     for _,kid in ipairs(out) do
-      if #kid.rows > 0 then cents[1+#cents] = kid.cols:mid() end end end
+      if #kid.rows>0 then cents[1+#cents] = kid.cols:mid() end end end
   return out end
 
 -- kmeans++ seeding: pick centroids by squared-dist weight.
@@ -90,7 +90,7 @@ function m.kpp(data,k,few,    rows,out,t,ws,j,d,mn)
     t = l.anys(rows, min(few, #rows))
     ws = {}
     for j=1,#t do
-      mn = math.huge
+      mn = huge
       for _,c in ipairs(out) do
         d = lull.distx(data.cols, t[j], c, the.p)
         if d*d < mn then mn = d*d end end
@@ -98,26 +98,22 @@ function m.kpp(data,k,few,    rows,out,t,ws,j,d,mn)
     out[1+#out] = t[l.pickDict(ws)] end
   return out end
 
--- ## classify: incremental NB ---------------------------------
+-- ## classify: incremental NB ----------------------------------
 
 -- test-then-train. Returns confusion {want={got=n}}.
-function m.classify(data,wait,    h,cf,n,want,got,nRows,nKlasses,score,best,bs,k)
+function m.classify(data,wait,    h,cf,nKl,want,best,bs,s) --> cf
   wait = wait or the.wait
-  h,cf = {},{}
-  n = 0
-  for _,row in ipairs(data.rows) do
-    n = n + 1
+  h, cf, nKl = {}, {}, 0
+  for i,row in ipairs(data.rows) do
     want = row[data.cols.klass.at]
-    nRows = #data.rows; nKlasses = 0
-    for _ in pairs(h) do nKlasses = nKlasses + 1 end
-    if n >= wait and nKlasses > 0 then
-      best, bs = nil, -math.huge
+    if i >= wait and nKl > 0 then
+      best, bs = nil, -huge
       for klass,d in pairs(h) do
-        score = lull.likes(d, row, nRows, nKlasses)
-        if score > bs then bs, best = score, klass end end
+        s = lull.likes(d, row, #data.rows, nKl)
+        if s > bs then bs, best = s, klass end end
       cf[want] = cf[want] or {}
       cf[want][best] = (cf[want][best] or 0) + 1 end
-    h[want] = h[want] or data:clone()
+    if not h[want] then h[want] = data:clone(); nKl = nKl + 1 end
     h[want]:add(row) end
   return cf end
 
@@ -133,42 +129,50 @@ function m.acquireCentroid(data,best,rest,row)
   return lull.distx(data.cols,row,rest.cols:mid(),the.p)
        - lull.distx(data.cols,row,best.cols:mid(),the.p) end
 
--- main loop: warm-start via shuffle + label first --start, split
--- by disty into best (sqrt) vs rest; pick best-scoring unlabeled,
--- label, add to best (cap at sqrt(|lab|)); return labeled Data.
-function m.acquire(data,score,budget,start,    rows,lab,best,rest,
-                                              unlab,sorted,cap,r)
+-- sort rows asc by disty (best first).
+local function byDisty(data,rs)
+  return l.keysort(rs,
+    function(r) return lull.disty(data.cols,r,the.p) end) end
+
+-- warm-start: label first `start` shuffled rows; split into
+-- best (sqrt-sized) / rest. Returns lab,best,rest,unlab.
+local function warmStart(data,rows,start,    lab,sorted,cap)
+  lab    = data:clone(l.slice(rows, 1, start))
+  sorted = byDisty(lab, lab.rows)
+  cap    = floor(sqrt(#lab.rows))
+  return lab,
+         data:clone(l.slice(sorted, 1,     cap)),
+         data:clone(l.slice(sorted, cap+1)),
+         l.slice(rows, start+1) end
+
+-- evict best's worst row into rest when |best| > sqrt(|lab|).
+local function capBest(best,rest,lab)
+  if #best.rows > floor(sqrt(#lab.rows)) then
+    best.rows = byDisty(lab, best.rows)
+    rest:add(table.remove(best.rows)) end end
+
+-- pick best-scoring unlabeled, label it, recap. Returns lab.
+function m.acquire(data,score,budget,start,    
+                   rows,lab,best,rest,unlab,top)
   score  = score  or m.acquireBayes
   budget = budget or the.budget
   start  = start  or the.start
   rows   = l.shuffle(l.slice(data.rows))
-  lab    = data:clone(l.slice(rows, 1, start))
-  unlab  = l.slice(rows, start+1)
-  sorted = l.keysort(lab.rows,
-                     function(r) return lull.disty(lab.cols,r,the.p) end)
-  cap    = floor(math.sqrt(#lab.rows))
-  best   = data:clone(l.slice(sorted, 1, cap))
-  rest   = data:clone(l.slice(sorted, cap+1))
+  lab, best, rest, unlab = warmStart(data, rows, start)
   for _=1,budget do
     if #unlab == 0 then break end
-    sorted = l.keysort(unlab,
-                       function(r) return -score(data,best,rest,r) end)
-    r = sorted[1]
-    lab:add(r); best:add(r)
-    -- shift unlab to drop r
-    local rest2 = {}
-    for _,r2 in ipairs(unlab) do if r2 ~= r then rest2[1+#rest2]=r2 end end
-    unlab = rest2
-    if #best.rows > floor(math.sqrt(#lab.rows)) then
-      best.rows = l.keysort(best.rows,
-                            function(rr) return lull.disty(lab.cols,rr,the.p) end)
-      rest:add(table.remove(best.rows)) end end
+    top = l.keysort(unlab,
+                    function(r) return score(data,best,rest,r) end,
+                    l.gt)
+    lab:add(top[1]); best:add(top[1])
+    unlab = l.slice(top, 2)
+    capBest(best, rest, lab) end
   return lab end
 
--- ## GA / DE --------------------------------------------------
+-- ## evolve (GA + DE share skeleton) --------------------------
 
--- tournament select: k random, return best by fn (lower=better).
-local function tourney(pop,fn,k,    best,bv,r,v)
+-- tournament: k random, return best by fn (lower=better).
+local function tourney(pop,fn,k,    best,bv,r,v) --> row
   k = k or the.tour
   best = pop[rand(#pop)]; bv = fn(best)
   for _=2,k do
@@ -176,73 +180,114 @@ local function tourney(pop,fn,k,    best,bv,r,v)
     if v < bv then best, bv = r, v end end
   return best end
 
--- GA: init pop from data.rows. Each gen: tournament + crossover
--- (extrapolate) + mutate (picks). Returns bob, lob.
--- bob = best row found. lob = {{eval#, disty, row}, ...}
-function m.ga(data,gens,np,F,    pop,bob,bd,lob,h,fn,parent,child,
-                                  rivals,a,b,c,d)
-  gens = gens or the.gens
-  np   = np   or the.np
-  F    = F    or the.F
-  fn = function(r) return lull.disty(data.cols, r, the.p) end
-  pop = l.slice(l.shuffle(l.slice(data.rows)), 1, np)
-  pop = l.map(pop, function(r) local x={}; for i,v in ipairs(r) do x[i]=v end; return x end)
-  h, bob, bd, lob = #pop, nil, math.huge, {}
-  for _,r in ipairs(pop) do
-    if fn(r) < bd then bd, bob = fn(r), r; lob[1+#lob]={h,bd,r} end end
-  for _=1,gens do
-    local nxt = {}
-    for _=1,np do
-      parent = tourney(pop, fn)
-      rivals = l.anys(pop, 2)
-      child = m.extrapolate_or_copy(data, parent, rivals[1], rivals[2], F)
-      child = lull.picks(data, child, max(1, floor(the.mut * #data.cols.x)))
-      h = h + 1
-      d = fn(child)
-      if d < bd then bd, bob = d, child; lob[1+#lob]={h,bd,child} end
-      nxt[1+#nxt] = child end
-    pop = nxt end
-  return bob, lob end
+-- default oracle: disty over y goals.
+local function defaultOracle(data)
+  return function(r) return lull.disty(data.cols, r, the.p) end end
 
--- helper: maybe crossover via extrapolate with prob cx, else copy.
-function m.extrapolate_or_copy(data,a,b,c,F,    out)
-  if rand() < the.cx then
-    return lull.extrapolate(data.cols.x, a, b, c, F) end
-  out = {}
-  for i,v in ipairs(a) do out[i] = v end
-  return out end
-
--- DE/rand/1: pop from rows. trial = extrapolate(a,b,c). keep if
--- better. Returns bob, lob.
-function m.de(data,iter,np,F,    pop,es,fn,bob,bd,lob,h,
-                                  trial,et,a,b,c,idxs,picked)
-  iter = iter or the.de_iter
-  np   = np   or the.np
-  F    = F    or the.F
-  fn = function(r) return lull.disty(data.cols, r, the.p) end
-  pop = l.slice(l.shuffle(l.slice(data.rows)), 1, np)
-  pop = l.map(pop, function(r) local x={}; for i,v in ipairs(r) do x[i]=v end; return x end)
-  es  = l.map(pop, fn)
-  h, bob, bd, lob = #pop, nil, math.huge, {}
+-- pop-based evolve.  nextGen(pop,oracle,data,i) -> row.
+-- generational=true: build new pop each iter.
+-- generational=false: in-place steady-state (DE-style).
+-- oracle(row) -> score (lower=better). Default = disty.
+-- Returns bob (best row), lob ({{h,score,row},...}).
+function m.evolve(data,nextGen,generational,iter,np,oracle,
+                  pop,es,h,bob,bd,lob) --> bob,lob
+  np     = np     or the.np
+  oracle = oracle or defaultOracle(data)
+  pop = l.map(l.slice(l.shuffle(l.copy(data.rows)), 1, np), l.copy)
+  es  = l.map(pop, oracle)
+  h, bob, bd, lob = #pop, nil, huge, {}
   for j=1,#pop do
-    if es[j] < bd then bd, bob = es[j], pop[j]; lob[1+#lob]={h,bd,pop[j]} end end
+    if es[j] < bd then
+      bd, bob = es[j], pop[j]; lob[1+#lob] = {h,bd,pop[j]} end end
   for _=1,iter do
+    local nxtP, nxtE = generational and {} or pop,
+                       generational and {} or es
     for i=1,#pop do
-      -- pick 3 distinct from pop excluding i
-      idxs = {}
-      while #idxs < 3 do
-        local r = rand(#pop)
-        if r ~= i then
-          local seen = false
-          for _,x in ipairs(idxs) do if x==r then seen=true end end
-          if not seen then idxs[1+#idxs] = r end end end
-      a,b,c = pop[idxs[1]], pop[idxs[2]], pop[idxs[3]]
-      trial = lull.extrapolate(data.cols.x, a, b, c, F)
-      et = fn(trial); h = h + 1
-      if et < es[i] then
-        pop[i], es[i] = trial, et
-        if et < bd then bd, bob = et, trial; lob[1+#lob]={h,bd,trial} end end end end
+      local child = nextGen(pop, oracle, data, i)
+      local d = oracle(child); h = h + 1
+      if generational then
+        nxtP[1+#nxtP], nxtE[1+#nxtE] = child, d
+      elseif d < es[i] then
+        pop[i], es[i] = child, d end
+      if d < bd then
+        bd, bob = d, child; lob[1+#lob] = {h,bd,child} end end
+    if generational then pop, es = nxtP, nxtE end end
   return bob, lob end
+
+-- GA child: tournament-cross-mutate.
+local function gaChild(pop,fn,data,    parent,r,child) --> row
+  parent = tourney(pop, fn)
+  r = l.anys(pop, 2)
+  child = (rand() < the.cx)
+            and lull.extrapolate(data.cols.x, parent, r[1], r[2], the.F)
+            or  l.copy(parent)
+  return lull.picks(data, child,
+                    max(1, floor(the.mut * #data.cols.x))) end
+
+-- DE child: extrapolate 3 distinct pop members (excluding i).
+local function deChild(pop,fn,data,i,    idxs,seen,r) --> row
+  idxs, seen = {}, {[i]=true}
+  while #idxs < 3 do
+    r = rand(#pop)
+    if not seen[r] then seen[r] = true; idxs[1+#idxs] = r end end
+  return lull.extrapolate(data.cols.x,
+           pop[idxs[1]], pop[idxs[2]], pop[idxs[3]], the.F) end
+
+function m.ga(data,oracle,gens,np) --> bob,lob
+  return m.evolve(data, gaChild, true,
+                  gens or the.gens, np, oracle) end
+
+function m.de(data,oracle,iter,np) --> bob,lob
+  return m.evolve(data, deChild, false,
+                  iter or the.de_iter, np, oracle) end
+
+-- ## (1+1) search --------------------------------------------
+
+-- mutate(s) -> list of candidates. accept(e,en,h,b) -> bool.
+-- oracle(s) -> score. Returns bob, lob.
+function m.oneplus1(data,mutate,accept,oracle,budget,restart,
+                    s,e,h,imp,bob,bd,lob) --> bob,lob
+  budget  = budget  or 1000
+  restart = restart or 0
+  s, e    = l.copy(data.rows[rand(#data.rows)]), huge
+  h, imp  = 0, 0
+  bob, bd, lob = nil, huge, {}
+  while h < budget do
+    for _,sn in ipairs(mutate(s)) do
+      h = h + 1
+      local en = oracle(sn)
+      if accept(e, en, h, budget) then s, e = sn, en end
+      if en < bd then
+        bob, bd, imp = l.copy(sn), en, h
+        lob[1+#lob] = {h, bd, bob} end
+      if restart > 0 and h - imp > restart then
+        s, e, imp = l.copy(data.rows[rand(#data.rows)]), huge, h
+        break end
+      if h >= budget then break end end end
+  return bob, lob end
+
+-- simulated annealing.
+function m.sa(data,oracle,budget,restart,    n) --> bob,lob
+  n = max(1, floor(the.mut * #data.cols.x))
+  return m.oneplus1(data,
+    function(s) return { lull.picks(data, s, n) } end,
+    function(e,en,h,b)
+      return en < e or rand() < exp((e-en) / (1 - h/b + 1E-32)) end,
+    oracle or defaultOracle(data), budget, restart or 0) end
+
+-- local search.
+function m.ls(data,oracle,budget,restart,    p,tries) --> bob,lob
+  p, tries = 0.5, 20
+  return m.oneplus1(data,
+    function(s,    out,c,sn,reps)
+      out, c = {}, data.cols.x[rand(#data.cols.x)]
+      reps = (rand() < p) and tries or 1
+      for _=1,reps do
+        sn = l.copy(s); sn[c.at] = lull.pick(c, sn[c.at])
+        out[1+#out] = sn end
+      return out end,
+    function(e,en) return en < e end,
+    oracle or defaultOracle(data), budget, restart or 100) end
 
 -- ## egs ------------------------------------------------------
 local eg = {}
@@ -286,6 +331,22 @@ eg["--ga"] = function(    data,bob,lob,d)
   return l.chk({"bob is row",     bob ~= nil,    true},
                {"lob nonempty",   #lob > 0,      true},
                {"disty finite",   d == d,        true}) end
+
+eg["--sa"] = function(    data,bob,lob,d)
+  data = pickData(200,4)
+  bob, lob = m.sa(data, nil, 100, 0)
+  d = lull.disty(data.cols, bob, the.p)
+  return l.chk({"bob is row",   bob ~= nil, true},
+               {"lob nonempty", #lob > 0,   true},
+               {"d finite",     d == d,     true}) end
+
+eg["--ls"] = function(    data,bob,lob,d)
+  data = pickData(200,4)
+  bob, lob = m.ls(data, nil, 100, 50)
+  d = lull.disty(data.cols, bob, the.p)
+  return l.chk({"bob is row",   bob ~= nil, true},
+               {"lob nonempty", #lob > 0,   true},
+               {"d finite",     d == d,     true}) end
 
 eg["--de"] = function(    data,bob,lob,d)
   data = pickData(200,4)

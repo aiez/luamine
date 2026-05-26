@@ -31,9 +31,11 @@ local help = [[
   --csv       stream csv rows
   --gauss     1k sum-of-3 rand
   --slice     t[lo..hi] (neg = from end)
+  --copy      shallow list copy
   --shuffle   Fisher-Yates in place
   --pickDict  weighted choice from dict
   --irwinHall  Irwin-Hall(3) ~normal sample
+  --argmin    index of min-by-fn item
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
@@ -113,6 +115,10 @@ function m.anys(t,n,    u) --> u
   u={}; for _=1,n do u[1+#u]=m.any(t) end
   return u end
 
+-- shallow copy of list part of t.
+function m.copy(t,    u) --> u
+  u={}; for i,v in ipairs(t) do u[i]=v end; return u end
+
 -- slice t[lo..hi] (inclusive); negatives count from end.
 function m.slice(t,lo,hi,    u,n) --> u
   n  = #t
@@ -137,6 +143,15 @@ function m.pickDict(dct,    s,r) --> k
 -- Irwin-Hall(3) approx-normal in [-3,3], mean 0, var 1.
 function m.irwinHall() --> qty
   return 2 * (rand() + rand() + rand() - 1.5) end
+
+-- index of min-by-fn item in t (cmp=m.gt picks max).
+function m.argmin(t,fn,cmp,    best,bv,v) --> i
+  cmp  = cmp or function(a,b) return a < b end
+  best, bv = 1, fn(t[1])
+  for i=2,#t do
+    v = fn(t[i])
+    if cmp(v,bv) then best, bv = i, v end end
+  return best end
 
 -- ## stats ----------------------------------------------------
 
@@ -475,6 +490,13 @@ eg["--irwinHall"] = function(    n,mu,m2,v,sd)
   sd = m.sd(n,m2)
   return m.chk({"mu~0",  mu,  0,    0.1},
                {"sd~1",  sd,  1,    0.1}) end
+
+eg["--argmin"] = function(    t,id,gt)
+  t  = {30,10,50,20,40}
+  id = function(x) return x end
+  gt = function(a,b) return a > b end
+  return m.chk({"min idx", m.argmin(t, id),     2},
+               {"max idx", m.argmin(t, id, gt), 3}) end
 
 eg["--tabulate"] = function()
   m.tabulate({{"name","age","note"},
