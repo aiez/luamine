@@ -37,6 +37,14 @@ D=$$(mktemp -d); trap 'rm -rf "$$D"' EXIT
 git clone -q --depth 1 $(Theme) "$$D/cat" 2>/dev/null
 printf '%s\n' "$$VIMRC" > "$$D/vimrc"
 alias vi='nvim --clean -u "$$D/vimrc" -c "set rtp^=$$D/cat" -c "colorscheme catppuccin-mocha"'
+printf '%s\n' "$$TMUXCONF" > "$$D/tmux.conf"
+tmux() {
+  if [ $$# -eq 0 ]; then
+    command tmux -L lull -f "$$D/tmux.conf" new-session -A -s main
+  else
+    command tmux -L lull -f "$$D/tmux.conf" "$$@"
+  fi
+}
 endef
 export BASHRC
 
@@ -99,7 +107,8 @@ doctor: ## check required tools (✓ found, ✗ missing)
 	   "a2ps|pdf target (text → postscript)" \
 	   "ps2pdf|pdf target (postscript → pdf, ghostscript)" \
 	   "luacheck|check target (lua linter)" \
-	   "nvim|vi target (tuned editor)"; do \
+	   "nvim|vi target (tuned editor)" \
+	   "tmux|tmux target (private-socket tmux conf)"; do \
 	   c=$${e%%|*}; use=$${e##*|}; \
 	   if command -v $$c >/dev/null; then \
 	     printf "  \033[32m✓\033[0m %-10s used by: %s\n" "$$c" "$$use"; \
@@ -129,6 +138,70 @@ vi: ## launch tuned nvim + catppuccin (wiped on exit)
 	      -c "set fillchars=vert:│,eob:\\ " \
 	      -c "au WinNew,WinEnter,BufWinEnter * hi! WinSeparator guifg=#7aa2f7 guibg=NONE | hi! VertSplit guifg=#7aa2f7 guibg=NONE" \
 	      -c "lua vim.defer_fn(function() vim.cmd('hi! WinSeparator guifg=#7aa2f7 guibg=NONE | hi! VertSplit guifg=#7aa2f7 guibg=NONE') end, 200)" $F
+
+tmux: ## launch tuned tmux on private socket (wiped on exit)
+	$(call need,tmux,tmux)
+	@D=$$(mktemp -d); trap "rm -rf $$D" EXIT; \
+	 printf '%s\n' "$$TMUXCONF" > $$D/tmux.conf; \
+	 tmux -L lull -f $$D/tmux.conf new-session -A -s main
+
+define TMUXCONF
+# --- core ---
+set -g  default-terminal "tmux-256color"
+set -ag terminal-overrides ",xterm-256color:RGB,*:RGB"
+set -g  mouse on
+set -g  base-index 1
+setw -g pane-base-index 1
+set -g  renumber-windows on
+set -g  escape-time 0
+set -g  history-limit 50000
+set -g  focus-events on
+setw -g aggressive-resize on
+setw -g mode-keys vi
+
+# --- prefix: C-Space ---
+unbind C-b
+set -g prefix C-Space
+bind C-Space send-prefix
+
+# --- splits keep cwd; | vertical, - horizontal ---
+unbind '"'
+unbind %
+bind '|' split-window -h -c "#{pane_current_path}"
+bind '-' split-window -v -c "#{pane_current_path}"
+bind '_' split-window -v -c "#{pane_current_path}"
+bind  c  new-window      -c "#{pane_current_path}"
+
+# --- sessions: fast make/jump ---
+bind  C command-prompt -p "session:" "new-session -s '%%'"
+bind  S choose-tree -Zs
+bind -n M-Left  switch-client -p
+bind -n M-Right switch-client -n
+
+# --- reload (sources current active config file) ---
+bind  r source-file "#{config_files}" \; display "reloaded #{config_files}"
+
+# --- copy-mode vi ---
+bind -T copy-mode-vi v send -X begin-selection
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+
+# --- catppuccin-mocha status bar ---
+set -g  status-position top
+set -g  status-justify  centre
+set -g  status-style          "bg=#1e1e2e,fg=#cdd6f4"
+set -g  window-status-style   "bg=#1e1e2e,fg=#a6adc8"
+set -g  window-status-current-style "bg=#cba6f7,fg=#1e1e2e,bold"
+set -g  window-status-format         " #I:#W "
+set -g  window-status-current-format " #I:#W "
+set -g  pane-border-style        "fg=#45475a"
+set -g  pane-active-border-style "fg=#89b4fa"
+set -g  message-style "bg=#cba6f7,fg=#1e1e2e,bold"
+set -g  status-left-length  40
+set -g  status-right-length 60
+set -g  status-left  "#[bg=#89b4fa,fg=#1e1e2e,bold] #S #[bg=#1e1e2e,fg=#89b4fa]"
+set -g  status-right "#[fg=#a6e3a1]#[bg=#a6e3a1,fg=#1e1e2e,bold] %H:%M #[bg=#a6e3a1,fg=#fab387]#[bg=#fab387,fg=#1e1e2e,bold] %d-%b "
+endef
+export TMUXCONF
 
 define LUASSH
 style Lua is

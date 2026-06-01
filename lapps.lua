@@ -386,11 +386,13 @@ eg["--kpp"] = function(    data,cents)
   return l.chk({"k cents", #cents, 5}) end
 
 eg["--classify"] = function(    data,cf,n)
-  data = Data.new{{"X1","X2","klass!"},
-    {1,1,"a"},{1,2,"a"},{2,1,"a"},{2,2,"a"},
-    {9,9,"b"},{9,8,"b"},{8,9,"b"},{8,8,"b"},
-    {1,2,"a"},{9,9,"b"},{2,1,"a"},{8,8,"b"}}
-  cf = m.classify(data, 4)
+  data = loadCsv(the.train)
+  if not (data and data.cols.klass) then        -- need a klass! col
+    data = Data.new{{"X1","X2","klass!"},
+      {1,1,"a"},{1,2,"a"},{2,1,"a"},{2,2,"a"},
+      {9,9,"b"},{9,8,"b"},{8,9,"b"},{8,8,"b"},
+      {1,2,"a"},{9,9,"b"},{2,1,"a"},{8,8,"b"}} end
+  cf = m.classify(data)
   cf:show()
   n = 0
   for _,gs in pairs(cf.t) do
