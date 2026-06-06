@@ -321,18 +321,19 @@ function m.extrapolate(cols,a,b,c,F,CR,
   for i,v in ipairs(a) do out[i] = v end
   keep = cols[rand(#cols)]                  -- >=1 parent col kept
   for _,col in ipairs(cols) do
-    if col ~= keep and rand() < CR then
+    if col ~= keep and rand() < CR then     -- else keep a's val
       va,vb,vc = a[col.at], b[col.at], c[col.at]
-      if va == "?" then out[col.at] = "?"
-      elseif col.mu then
-        if vb=="?" or vc=="?" then out[col.at] = va
-        else
-          v = va + F*(vb-vc)
-          lo, hi = col:lohi(4)
-          span = hi - lo + 1E-32
-          out[col.at] = lo + (v - lo) % span end
-      else
-        out[col.at] = (rand() < F) and vb or va end end end
+      if va == "?" then                     -- missing parent -> ?
+        out[col.at] = "?"
+      elseif not col.mu then                -- Sym: prob-F b else a
+        out[col.at] = (rand() < F) and vb or va
+      elseif vb=="?" or vc=="?" then        -- Num, donor gap -> a
+        out[col.at] = va
+      else                                  -- Num: a+F(b-c), wrap
+        v = va + F*(vb-vc)
+        lo, hi = col:lohi(4)
+        span = hi - lo + 1E-32
+        out[col.at] = lo + (v - lo) % span end end end
   return out end
 
 -- @@ cut -----------------------------------------------
