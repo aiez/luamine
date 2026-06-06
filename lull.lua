@@ -310,13 +310,14 @@ function m.picks(data,row,n,    out,xs,col) --> row
 -- Num: new = a + F*(b-c), WRAPPED to mu±4sd (not gauss).
 -- Sym: prob-F pick b else a. "?": take a.
 function m.extrapolate(cols,a,b,c,F,CR,
-                       out,va,vb,vc,v,lo,hi,span)
+                       out,va,vb,vc,v,lo,hi,span,keep)
   F  = F  or the.F
   CR = CR or the.cr
   out = {}
   for i,v in ipairs(a) do out[i] = v end
+  keep = cols[rand(#cols)]                  -- >=1 parent col kept
   for _,col in ipairs(cols) do
-    if rand() < CR then
+    if col ~= keep and rand() < CR then
       va,vb,vc = a[col.at], b[col.at], c[col.at]
       if va == "?" then out[col.at] = "?"
       elseif col.mu then
