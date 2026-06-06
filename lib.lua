@@ -328,6 +328,9 @@ function m.o(x,    u,kv) --> str
 function m.o2(s,x) --> x
   print(s.." =", m.o(x)); return x end
 
+-- write s to stderr now (progress); no newline, no return.
+function m.say(s) io.stderr:write(s); io.stderr:flush() end
+
 -- varargs of {tag,got,want}; print each; return ok,fail-tag
 -- cases {tag,got,want[,tol]}: tol present = |got-want|<=tol (~).
 function m.chk(...) --> bool,str
