@@ -31,7 +31,7 @@ local help = [[
   --de         differential evolution
   --sa         simulated annealing (1+1)
   --ls         local search (1+1)
-  --race       race ga+sa+ls -> merged best-trace table
+  --race       race ga+de+sa+ls -> merged best-trace table
   --bob        split + acquire + tree + check -> best row
   --acq        batch CLI: 1 csv -> "win disty file"
   --sample     gen N synth rows via ftree + DE per leaf
@@ -242,7 +242,7 @@ function m.bob(data,score,
   best = l.keysort(l.slice(sorted, 1, the.check), d.y)[1]
   return best, d end
 
--- ## evolve (steady-state core; GA + DE share it) -------------
+-- ## surrogate oracles + Pareto predicates -------------------
 
 -- surrogate oracle: score(row) -> distance-to-ideal of nearest LABELED row.
 -- synthetic rows (mutate/extrapolate perturb x only) carry a stale parent y,
@@ -263,21 +263,6 @@ function m.knn(data)
   return function(a,b,ref)
     return lull.better(data, lull.near(data.cols,a,ref,the.p)[1],
                              lull.near(data.cols,b,ref,the.p)[1]) end end
-
--- steady-state search. kid(pop,i) -> child. Best tracked by disty.
--- Returns bob (best row), lob ({{evals,score,row},...}).
-local function evolve(data,kid,iter,    pop,y,es,bob,bd,lob,h,c,d)
-  pop = l.slice(l.shuffle(l.copy(data.rows)), 1, the.np)
-  y   = defaultOracle(data)
-  es,bob,bd,lob,h = l.map(pop,y), nil, huge, {}, #pop
-  for i,e in ipairs(es) do
-    if e < bd then bd,bob = e,pop[i]; lob[1+#lob] = {h,bd,pop[i]} end end
-  for _=1, iter or the.gens do
-    for i=1,#pop do
-      c = kid(pop,i); d = y(c); h = h+1
-      if d < es[i] then pop[i],es[i] = c,d end
-      if d < bd    then bd,bob = d,c; lob[1+#lob] = {h,bd,c} end end end
-  return bob,lob end
 
 -- GA generator: returns a stepper fn. Each call evolves ONE generation and
 -- returns (gen, pop, ref); nil when `the.gens` are exhausted. Only one pop
@@ -378,13 +363,27 @@ function m.report(data, lob,    ys,rows,row,dists,mu) --> dists
   l.tabulate(rows, {"<"}, "  ")
   return dists end
 
--- DE/rand/1: extrapolate 3 distinct members; steady-state.
-function m.de(data) --> bob,lob
-  return evolve(data, function(p,_,    a)
-    repeat a = l.anys(p,3)
-    until a[1]~=a[2] and a[1]~=a[3] and a[2]~=a[3]
-    return lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F) end,
-    the.de_iter) end
+-- DE/rand/1 stepper. Each step = one steady-state sweep: each
+-- member spawns a kid by extrapolating 3 distinct others; kid
+-- replaces member if it scores better (internal oracle). Yields
+-- (gen, kids, nil). Best-tracking is external (see m.track).
+-- Returns nil after the.de_iter sweeps.
+function m.de(data,oracle,    y,pop,es,gen) --> stepper
+  y   = oracle or defaultOracle(data)
+  pop = l.slice(l.shuffle(l.copy(data.rows)), 1, the.np)
+  es  = l.map(pop, y)
+  gen = 0
+  return function(    kids,c,d,a)
+    gen = gen + 1
+    if gen > the.de_iter then return end
+    kids = {}
+    for i=1,#pop do
+      repeat a = l.anys(pop,3)
+      until a[1]~=a[2] and a[1]~=a[3] and a[2]~=a[3]
+      c = lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
+      d = y(c); kids[1+#kids] = c
+      if d < es[i] then pop[i],es[i] = c,d end end
+    return gen, kids end end
 
 -- ## (1+1) search --------------------------------------------
 
@@ -538,20 +537,17 @@ eg["--ls"] = function(    data)
 
 eg["--race"] = function(    data)
   data = pickData()
-  the.np, the.cr, the.gens = 50, 0.25, 50
+  the.np, the.cr, the.gens, the.de_iter = 50, 0.25, 50, 30
   return runRace(data, {
     {"ga", m.ga(data, m.knn(data))},
+    {"de", m.de(data)},
     {"sa", m.sa(data)},
     {"ls", m.ls(data)}}) end
 
-eg["--de"] = function(    data,bob,lob,d)
+eg["--de"] = function(    data)
   data = pickData()
-  the.de_iter = 5; the.np = 10
-  bob, lob = m.de(data)
-  d = lull.disty(data.cols, bob, the.p)
-  return l.chk({"bob is row",     bob ~= nil,    true},
-               {"lob nonempty",   #lob > 0,      true},
-               {"disty finite",   d == d,        true}) end
+  the.de_iter, the.np = 30, 20
+  return runRace(data, {{"de", m.de(data)}}) end
 
 m.Data = Data
 l.boot(eg,b4,"lapps",help)
