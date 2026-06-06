@@ -315,10 +315,10 @@ function m.track(name, step, cols, rows,
                  bob,bd,lob,h,mark,nbr,d) --> bob,lob
   bob, bd, lob, h, mark = nil, huge, {}, 0, 0
   for gen,kids in step do
-    for _,r in ipairs(kids) do
+    for _,kid in ipairs(kids) do
       h   = h + 1
       if h-mark >= the.dot then mark=h; l.say(name:sub(1,1)) end
-      nbr = lull.near(cols, r, rows, the.p)[1]
+      nbr = lull.near(cols, kid, rows, the.p)[1]
       d   = lull.disty(cols, nbr, the.p)
       if d < bd then
         bd, bob = d, nbr
@@ -372,23 +372,22 @@ function m.de(data,oracle,    y,pop,es,gen) --> stepper
   y   = oracle or defaultOracle(data)
   pop = l.slice(l.shuffle(l.copy(data.rows)), 1, the.np)
   es  = l.map(pop, y)
-  gen = 0
-  return function(    kids,c,d,a)
-    gen = gen + 1
+  return function(    kids,kid,d,a)
+    gen = (gen  or 0) + 1
     if gen > the.de_iter then return end
     kids = {}
     for i=1,#pop do
       repeat a = l.anys(pop,3)
       until a[1]~=a[2] and a[1]~=a[3] and a[2]~=a[3]
-      c = lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
-      d = y(c); kids[1+#kids] = c
-      if d < es[i] then pop[i],es[i] = c,d end end
+      kid = lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
+      d = y(kid); kids[1+#kids] = kid
+      if d < es[i] then pop[i],es[i] = kid,d end end
     return gen, kids end end
 
 -- ## (1+1) search --------------------------------------------
 
--- (1+1) stepper. mutate(s)->candidates. accept(e,en,h,b)->bool.
--- oracle(s)->disty. One step = one mutate batch, yields
+-- (1+1) stepper. mutate(s)->kids. accept(e,d,h,b)->bool.
+-- oracle(kid)->disty. One step = one mutate batch, yields
 -- ("", kids, nil). Internal s,e + restart live here (search).
 -- Returns nil after `budget` evals. Best-tracking is external
 -- (see m.track).
@@ -399,14 +398,14 @@ function m.oneplus1(data,mutate,accept,oracle,budget,restart,
   oracle  = oracle  or defaultOracle(data)
   s, e    = l.copy(data.rows[rand(#data.rows)]), huge
   h, imp, bd = 0, 0, huge
-  return function(    kids,en)
+  return function(    kids,d)
     if h >= budget then return end
     kids = mutate(s)
-    for _,sn in ipairs(kids) do
+    for _,kid in ipairs(kids) do
       h  = h + 1
-      en = oracle(sn)
-      if accept(e, en, h, budget) then s, e = sn, en end
-      if en < bd then bd, imp = en, h end
+      d  = oracle(kid)
+      if accept(e, d, h, budget) then s, e = kid, d end
+      if d < bd then bd, imp = d, h end
       if restart > 0 and h - imp > restart then
         s, e, imp =
           l.copy(data.rows[rand(#data.rows)]), huge, h end
@@ -418,23 +417,23 @@ function m.sa(data,oracle,budget,restart,    n) --> stepper
   n = max(1, floor(the.mut * #data.cols.x))
   return m.oneplus1(data,
     function(s) return { lull.picks(data, s, n) } end,
-    function(e,en,h,b)
-      return en < e
-          or rand() < exp((e-en) / (1 - h/b + 1E-32)) end,
+    function(e,d,h,b)
+      return d < e
+          or rand() < exp((e-d) / (1 - h/b + 1E-32)) end,
     oracle, budget, restart) end
 
 -- local search (1+1). Returns a stepper.
 function m.ls(data,oracle,budget,restart,    p,tries) --> stepper
   p, tries = 0.5, 20
   return m.oneplus1(data,
-    function(s,    out,c,sn,reps)
+    function(s,    out,c,kid,reps)
       out, c = {}, data.cols.x[rand(#data.cols.x)]
       reps = (rand() < p) and tries or 1
       for _=1,reps do
-        sn = l.copy(s); sn[c.at] = lull.pick(c, sn[c.at])
-        out[1+#out] = sn end
+        kid = l.copy(s); kid[c.at] = lull.pick(c, kid[c.at])
+        out[1+#out] = kid end
       return out end,
-    function(e,en) return en < e end,
+    function(e,d) return d < e end,
     oracle, budget, restart or 100) end
 
 -- ## egs ------------------------------------------------------
