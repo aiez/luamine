@@ -359,11 +359,12 @@ function m.race(data, opts,    all, lob, bd) --> lob
 -- then one row per global-best improvement. Columns: who (which
 -- optimizer), eval, gen (blank for 1+1), disty, then y-goals.
 -- Pure format: records already carry disty + snapped row (nbr).
-function m.report(data, lob,    ys,rows,row,dists) --> dists
+function m.report(data, lob,    ys,rows,row,dists,mu) --> dists
   ys   = data.cols.y
   rows = {{"who","eval","gen","disty"}}
   for _,c in ipairs(ys) do rows[1][1+#rows[1]] = c.txt end
-  row  = {"average","-","-","-"}
+  mu = {}; for _,c in ipairs(ys) do mu[c.at] = c.mu end
+  row  = {"average","-","-", l.o(lull.disty(data.cols,mu,the.p))}
   for _,c in ipairs(ys) do row[1+#row] = l.o(c.mu) end
   rows[1+#rows] = row
   dists = {}
