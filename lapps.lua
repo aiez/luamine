@@ -318,15 +318,25 @@ function m.ga(data, better,
       pop = crossOver(#pop, selects(l.map(pop,mutate)))
       return gen, pop, ref end end end           -- yields gens 1..the.gens
 
--- fold a ga stepper into bob (best row) + lob ({{gen,eval,row},...}) using
--- `better`. Streams one pop at a time -> O(np) memory regardless of #gens.
-function m.track(step, better,    bob,lob,h)
-  bob, lob, h = nil, {}, 0
-  for gen,pop,ref in step do
-    io.stderr:write("."); io.stderr:flush()        -- one dot per generation
-    for _,r in ipairs(pop) do h = h+1
-      if bob==nil or better(r,bob,ref) then bob=r; lob[1+#lob] = {gen,h,r} end end end
-  io.stderr:write("\n")
+-- fold ANY stepper -> bob (best snapped row) + lob of this
+-- optimizer's improvements {who,eval,gen,disty,nbr}. Each
+-- yielded synthetic row is snapped to its nearest real row
+-- (true y); disty is taken on that. Streams one step at a time.
+-- Prints "." per step via l.say.
+function m.track(name, step, cols, rows,
+                 bob,bd,lob,h,nbr,d) --> bob,lob
+  bob, bd, lob, h = nil, huge, {}, 0
+  for gen,kids in step do
+    l.say(".")
+    for _,r in ipairs(kids) do
+      h   = h + 1
+      nbr = lull.near(cols, r, rows, the.p)[1]
+      d   = lull.disty(cols, nbr, the.p)
+      if d < bd then
+        bd, bob = d, nbr
+        lob[1+#lob] = {who=name, eval=h, gen=gen,
+                       disty=d, nbr=nbr} end end end
+  l.say("\n")
   return bob, lob end
 
 -- print y-goal table for a search: header, row0 = data averages (means),
