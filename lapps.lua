@@ -12,14 +12,15 @@ local help = [[
   --few=128        active-pool cap (kpp + bob)
   --start=10       acquire warm-start labels
   --wait=10        classify warm-up before scoring
-  --np=30          GA/DE population
-  --gens=30        GA generations
+  --np=20           GA/DE population
+  --gens=100        GA generations
   --tour=5         GA tournament size
-  --cx=0.5         GA crossover prob (single-point, 2 parents)
-  --mut=0.2        GA mutation rate (frac of x-cols)
+  --mut=0.8        GA mutation rate (frac of x-cols)
   --de_iter=30     DE iterations
+  --budget=512     label/eval budget (acquire; ga ref = rows np+1..budget-np)
   --budget1=1000   oneplus1/sa/ls eval budget
   --check=4        post-acquire top-N to evaluate
+  -
 ## egs
   --kmeans     kmeans cluster
   --kpp        kmeans++ centroid pick
@@ -241,9 +242,25 @@ function m.bob(data,score,
 
 -- ## evolve (steady-state core; GA + DE share it) -------------
 
--- disty oracle: score(row) -> distance to ideal (lower=better).
-local function defaultOracle(data)
-  return function(r) return lull.disty(data.cols, r, the.p) end end
+-- surrogate oracle: score(row) -> distance-to-ideal of nearest LABELED row.
+-- synthetic rows (mutate/extrapolate perturb x only) carry a stale parent y,
+-- so raw disty(row) is meaningless. Predict y via nearest real row in x-space.
+local function defaultOracle(data,    ref)
+  ref = data.rows
+  return function(r)
+    return lull.disty(data.cols, lull.near(data.cols, r, ref, the.p)[1], the.p) end end
+
+-- Pareto predicate: a "better" than b? (arity-3 for a common signature;
+-- this default ignores `ref` and compares the two rows directly.)
+function m.betters(data)
+  return function(a,b,_) return lull.better(data,a,b) end end
+
+-- kNN surrogate predicate: synthetic rows carry a stale parent y, so snap each
+-- to its nearest LABELED row in `ref` (x-space), then Pareto-compare those.
+function m.knn(data)
+  return function(a,b,ref)
+    return lull.better(data, lull.near(data.cols,a,ref,the.p)[1],
+                             lull.near(data.cols,b,ref,the.p)[1]) end end
 
 -- steady-state search. kid(pop,i) -> child. Best tracked by disty.
 -- Returns bob (best row), lob ({{evals,score,row},...}).
@@ -260,34 +277,77 @@ local function evolve(data,kid,iter,    pop,y,es,bob,bd,lob,h,c,d)
       if d < bd    then bd,bob = d,c; lob[1+#lob] = {h,bd,c} end end end
   return bob,lob end
 
--- GA: tournament (Zitzler domination) + single-point crossover + mutate.
-function m.ga(data,    select) --> bob,lob
-  like= function(row) return lull.near(data.cols,row,some)[1] end
-  mutate= function(row) 
-    return lull.picks(data, row, floor(the.cf*(#data.cols.x))) end
-  selects= function(t,      u) 
-    u={}; for _,r in pairs(t) do u[1+#u]=yes(t) end; return u end
-  yes= function(t,    a,b)  
-    a = t[rand(#t)]          
-    for _ = 2,the.tour do     
-      b = t[rand(#t)]      
-      if lull.betters(data.cols,like(b),like(a)) then a=b end end 
-    return a end                     
-  crossOver= function(n,pop,     u,mum,dad,cut)
+-- GA generator: returns a stepper fn. Each call evolves ONE generation and
+-- returns (gen, pop, ref); nil when `the.gens` are exhausted. Only one pop
+-- lives at a time, so 1000 gens cost the memory of one. All reporting/best-
+-- tracking is external (see m.track) -- selection here uses `better` only.
+-- better(a,b,ref)->bool: is a better than b? defaults to direct Pareto
+-- (ignores ref). Pass m.knn(data) to score synthetic rows via nearest
+-- labeled neighbor in `ref` (= rows past the population).
+-- Usable in a generic for:  for gen,pop,ref in m.ga(data,better) do ... end
+function m.ga(data, better,
+              mutate,selects,good,crossOver,pop,ref,gen) --> stepper
+  better= better or m.betters(data)
+  mutate= function(row)
+    return lull.picks(data, row, max(1, floor(the.mut*(#data.cols.x)))) end
+  selects= function(t,      u)
+    u={}; for _=1,#t do u[1+#u]=good(t) end; return u end
+  good= function(t,    a,b)
+    a = t[rand(#t)]
+    for _ = 2,the.tour do
+      b = t[rand(#t)]
+      if better(b,a,ref) then a=b end end        -- keep b if b betters a
+    return a end
+  crossOver= function(n,parents,     u,mum,dad,cut)
     u={}
     while #u < n do
-      mum, dad = pop[rand(#pop)], pop[rand(#pop)]
-      u[1+#u] = copy(mum)
-      cut = rand((#data.cols.x) - 1)
-      for j,c in ipairs(data.cols.x) do
-        u[#u][c.at]= (j <= cut and mum or dad)[c.at] end end
+      mum, dad = parents[rand(#parents)], parents[rand(#parents)]
+      u[1+#u] = l.copy(mum)
+      if rand() < the.cr then                  -- crossover w/ prob cr, else clone mum
+        cut = rand((#data.cols.x) - 1)
+        for j,c in ipairs(data.cols.x) do
+          u[#u][c.at]= (j <= cut and mum or dad)[c.at] end end end
     return u end
   -- ---------------
-  shuffle(data.rows)
-  some,pop = l.slice(data.rows,1,50), l.slice(data.rows,51)
-  for _ = 1,the.gens do
-    pop = crossOver(#pop, selects(map(pop,mutate))) end
-  return pop end
+  l.shuffle(data.rows)
+  pop = l.slice(data.rows, 1, the.np)
+  ref = l.slice(data.rows, the.np+1, the.budget - the.np)  -- surrogate ref (used by m.knn)
+  return function()                              -- one step = one generation
+    gen = (gen or 0) + 1
+    if gen <= the.gens then                       -- else falls through -> nil (done)
+      pop = crossOver(#pop, selects(l.map(pop,mutate)))
+      return gen, pop, ref end end end           -- yields gens 1..the.gens
+
+-- fold a ga stepper into bob (best row) + lob ({{gen,eval,row},...}) using
+-- `better`. Streams one pop at a time -> O(np) memory regardless of #gens.
+function m.track(step, better,    bob,lob,h)
+  bob, lob, h = nil, {}, 0
+  for gen,pop,ref in step do
+    io.stderr:write("."); io.stderr:flush()        -- one dot per generation
+    for _,r in ipairs(pop) do h = h+1
+      if bob==nil or better(r,bob,ref) then bob=r; lob[1+#lob] = {gen,h,r} end end end
+  io.stderr:write("\n")
+  return bob, lob end
+
+-- print y-goal table for a search: header, row0 = data averages (means),
+-- then each improvement in `lob` (new disty minima). Synthetic rows snapped
+-- to their nearest real row so the y-goals shown are real. Returns disty list.
+function m.report(data,lob,    ys,rows,row,nbr,d,dists)
+  ys   = data.cols.y
+  rows = {{"stage","eval","disty"}}                -- header row of cells
+  for _,c in ipairs(ys) do rows[1][1+#rows[1]] = c.txt end
+  row = {"average","-","-"}                         -- row0 = mean of each goal
+  for _,c in ipairs(ys) do row[1+#row] = l.o(c.mu) end
+  rows[1+#rows] = row
+  dists = {}
+  for _,e in ipairs(lob) do                         -- e = {gen,eval,row}
+    nbr = lull.near(data.cols, e[3], data.rows, the.p)[1]
+    d   = lull.disty(data.cols, nbr, the.p);  dists[1+#dists] = d
+    row = {"gen "..e[1], e[2], l.o(d)}
+    for _,c in ipairs(ys) do row[1+#row] = l.o(nbr[c.at]) end
+    rows[1+#rows] = row end
+  l.tabulate(rows, {"<"}, "  ")                      -- col 1 left, rest right; 2-space gap
+  return dists end
 
 -- DE/rand/1: extrapolate 3 distinct members; steady-state.
 function m.de(data) --> bob,lob
@@ -424,14 +484,14 @@ eg["--acq"] = function(    data,best,d,dy,ok,err)
                                      the.train, err)) end
   return true end
 
-eg["--ga"] = function(    data,bob,lob,d)
-  data = pickData()
-  the.gens = 5; the.np = 10
-  bob, lob = m.ga(data)
-  d = lull.disty(data.cols, bob, the.p)
-  return l.chk({"bob is row",     bob ~= nil,    true},
-               {"lob nonempty",   #lob > 0,      true},
-               {"disty finite",   d == d,        true}) end
+eg["--ga"] = function(    data,better,bob,lob,d)
+  data    = pickData()
+  the.np, the.cr, the.gens = 50, 0.25, 50        -- demo defaults
+  better  = m.knn(data)
+  bob, lob = m.track(m.ga(data, better), better) -- search + bookkeeping
+  d = m.report(data, lob)                         -- print table; d = disty/improvement
+  return l.chk({"bob is row",  bob ~= nil,        true},
+               {"improved",    d[#d] < d[1],      true}) end
 
 eg["--sa"] = function(    data,bob,lob,d)
   data = pickData()

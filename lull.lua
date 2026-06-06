@@ -247,10 +247,10 @@ function m.disty(cols,row,  p,    d,n) --> qty
 -- Zitzler continuous domination: true iff a "betters" b over y-goals.
 -- Per goal, x = closeness to ideal (1=best). Smooth, total order.
 function m.better(data,row1,row2,     s1,s2,n,w,a,b)
-  s1, s2, n = 0, 0, #t.y
+  s1, s2, n = 0, 0, #data.cols.y
   for _,col in pairs(data.cols.y) do
     a, b = row1[col.at], row2[col.at]
-    a, b = norm(col, a), norm(col, b)
+    a, b = col:norm(a), col:norm(b)
     w    = col.goal==1 and 1 or -1
     s1   = s1 - exp(w * (a - b) / n)
     s2   = s2 - exp(w * (b - a) / n) end
@@ -461,8 +461,10 @@ function m.mu_disty(cols,rows,  p) --> qty
     function(r) return m.disty(cols,r,p) end):mid() end 
 
 -- collect tree rows into out{rows,just}; recurse on sorted kids.
-local function showRows(node,cols,depth,op,out,    row,a,b,kids)
-  row = {tostring(#node.rows)}
+-- best/worst leaf (by disty) flagged "+"/"-".
+local function showRows(node,cols,depth,op,out,    row,a,b,kids,mark)
+  mark = (node==out.best and "+") or (node==out.worst and "-") or ""
+  row = {mark, tostring(#node.rows)}              -- "+"/"-" flag in left column
   for _,v in ipairs(m.ystats(cols, node.rows)) do
     l.push(row, v) end
   l.push(row, ("|  "):rep(max(0,depth-1))..(op or "."))
@@ -476,17 +478,24 @@ local function showRows(node,cols,depth,op,out,    row,a,b,kids)
         node.txt.." "..k[2].." "..l.o(node.val), out)
     end end end
 
--- tree as aligned table; right-align nums, left tree col
-function m.show(node,cols,    out,hdr,labs) --> nil
-  out  = {rows={}, just={">"}}
-  hdr  = {"n"}
+-- tree as aligned table; right-align nums, left tree col.
+-- best/worst leaf by mu_disty get "+"/"-" tags.
+function m.show(node,cols,    out,hdr,labs,scan) --> nil
+  out  = {rows={}, just={"<",">"}}               -- mark col (left), n col (right)
+  scan = function(n,    d)                        -- find best (min) / worst (max) leaf
+    if n.leaf then d = m.mu_disty(cols, n.rows)
+      if not out.best  or d < out.bd then out.best,  out.bd = n, d end
+      if not out.worst or d > out.wd then out.worst, out.wd = n, d end
+    else scan(n.left); scan(n.right) end end
+  scan(node)
+  hdr  = {"", "n"}
   labs = m.ylabel(cols)
   for _,v in ipairs(labs) do
     l.push(hdr, v); l.push(out.just, ">") end
   l.push(hdr, "tree"); l.push(out.just, "<")
   l.push(out.rows, hdr)
   showRows(node, cols, 0, nil, out)
-  l.tabulate(out.rows, out.just) end
+  l.tabulate(out.rows, out.just, "  ") end
 
 -- ## eg -------------------------------------------------------
 local eg = {}
@@ -627,14 +636,22 @@ eg["--bestCut"] = function(    data,rows,best,v,y,was)
     {"finds X1", best.txt, "X1"},
     {"cut ~67",  best.val, 67, 8}) end
 
+-- eg data: --train CSV if the file exists, else the 64-row mock.
+local function egData(    f)
+  f = io.open(l.path(the.train))
+  if not f then return mock64() end
+  f:close()
+  return Data.new(l.csv(the.train)) end
+
 eg["--tree"] = function(    data,root,count,y)
-  data = mock64()
+  data = egData()
+  data = data:clone(l.slice(l.shuffle(l.copy(data.rows)), 1, the.budget))  -- restrict to budget rows
   y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   m.show(root, data.cols)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
-  return l.chk({"#rows", count(root), 64}) end
+  return l.chk({"#rows", count(root), #data.rows}) end
 
 eg["--relevant"] = function(    data,root,leaf,y)
   data = mock64()
@@ -645,7 +662,7 @@ eg["--relevant"] = function(    data,root,leaf,y)
                 #leaf>0 and #leaf<=64, true}) end
 
 eg["--show"] = function(    data,root,y)
-  data = mock64()
+  data = egData()
   y = function(r) return r[#r] end
   root = data:tree(y, Sym.new, the.leaf)
   m.show(root, data.cols); return true end
@@ -659,11 +676,11 @@ eg["--poles"] = function(    data,a,b)
                {"b in rows", b~=nil, true}) end
 
 eg["--ftree"] = function(    data,root,count)
-  data = mock64()
+  data = egData()
   root = data:ftree(the.leaf, the.p, #data.rows)
   count = function(n) if n.leaf then return #n.rows end
                       return count(n.left) + count(n.right) end
-  return l.chk({"#rows", count(root), 64},
+  return l.chk({"#rows", count(root), #data.rows},
                {"is tree", root.at~=nil or root.leaf, true}) end
 
 eg["--near"] = function(    data,sorted)

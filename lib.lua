@@ -73,9 +73,10 @@ function m.kap(t,fn,    u) --> u
 function m.list(t,    u) --> u
   u={}; for _,v in pairs(t) do u[1+#u]=v end; return u end
 
--- print rows[i]={cell,...} with per-col max widths.
--- just[c]="<" left-pad else right-pad. Cells stringified.
-function m.tabulate(rows,just,    w,line,s) --> nil
+-- print rows[i]={cell,...} with per-col max widths. gap = inter-col
+-- separator (default " "). just[c]="<" left-pad else right-pad.
+function m.tabulate(rows,just,gap,    w,line,s) --> nil
+  gap = gap or " "
   w = {}
   for _,row in ipairs(rows) do
     for c,cell in ipairs(row) do
@@ -85,7 +86,7 @@ function m.tabulate(rows,just,    w,line,s) --> nil
       if just[c]=="<"
       then line[c] = s..(" "):rep(w[c]-#s)
       else line[c] = (" "):rep(w[c]-#s)..s end end
-    print(table.concat(line," ")) end end
+    print(table.concat(line,gap)) end end
 
 -- col values at index `at`, skipping "?" -> new list
 function m.values(rows,at) --> u
@@ -127,6 +128,7 @@ function m.slice(t,lo,hi,    u,n) --> u
   n  = #t
   lo = lo or 1;  if lo < 0 then lo = n + 1 + lo end
   hi = hi or n;  if hi < 0 then hi = n + 1 + hi end
+  if hi > n then hi = n end                      -- clamp: never run past end of t
   u={}; for i=lo,hi do u[1+#u]=t[i] end
   return u end
 
