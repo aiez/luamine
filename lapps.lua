@@ -349,7 +349,7 @@ function m.race(data, opts,    all, lob, bd) --> lob
   for _,o in ipairs(opts) do
     local _, lb = m.track(o[1], o[2], data.cols, data.rows)
     for _,e in ipairs(lb) do all[1+#all] = e end end
-  l.keysort(all, function(e) return e.eval end)
+  all = l.keysort(all, function(e) return e.eval end)
   lob, bd = {}, huge
   for _,e in ipairs(all) do
     if e.disty < bd then bd = e.disty; lob[1+#lob] = e end end
