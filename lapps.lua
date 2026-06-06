@@ -19,6 +19,7 @@ local help = [[
   --de_iter=30     DE iterations
   --budget=512     label/eval budget (acquire; ga ref = rows np+1..budget-np)
   --budget1=1000   oneplus1/sa/ls eval budget
+  --dot=25         evals per progress letter
   --check=4        post-acquire top-N to evaluate
   -
 ## egs
@@ -323,14 +324,15 @@ function m.ga(data, better,
 -- optimizer's improvements {who,eval,gen,disty,nbr}. Each
 -- yielded synthetic row is snapped to its nearest real row
 -- (true y); disty is taken on that. Streams one step at a time.
--- Prints name's 1st letter per step via l.say.
+-- Prints name's 1st letter every the.dot evals (even density
+-- across methods regardless of step granularity).
 function m.track(name, step, cols, rows,
-                 bob,bd,lob,h,nbr,d) --> bob,lob
-  bob, bd, lob, h = nil, huge, {}, 0
+                 bob,bd,lob,h,mark,nbr,d) --> bob,lob
+  bob, bd, lob, h, mark = nil, huge, {}, 0, 0
   for gen,kids in step do
-    l.say(name:sub(1,1))
     for _,r in ipairs(kids) do
       h   = h + 1
+      if h-mark >= the.dot then mark=h; l.say(name:sub(1,1)) end
       nbr = lull.near(cols, r, rows, the.p)[1]
       d   = lull.disty(cols, nbr, the.p)
       if d < bd then
