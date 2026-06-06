@@ -382,7 +382,7 @@ function m.bitree(cols,rows,leaf,pick,
         cut.left  = m.bitree(cols,ls,leaf,pick)
         cut.right = m.bitree(cols,rs,leaf,pick)
         return cut end end end
-  return {rows=rows, leaf=true} end
+  return {rows=rows, leaf=true} end  
 
 -- supervised greedy bi-tree on fixed y; stop when #rows<leaf.
 -- default y = disty (regression); default Sumr = Num.
@@ -390,7 +390,7 @@ function Data.tree(i,y,Sumr,leaf,  p) --> tbl
   leaf, Sumr = leaf or the.leaf, Sumr or Num.new
   y = y or i:dxdy(p).y
   return m.bitree(i.cols, i.rows, leaf, function(rs)
-    if #rs>=leaf then return y,Sumr end end) end
+    if #rs>=leaf then return y,Sumr end end) end 
 
 -- pick 2 far poles (fastmap): rand -> far(rand) -> far(prev).
 -- d = a dxdy view (carries its own p).
@@ -458,7 +458,7 @@ function m.ystats(cols,rows,    midOf,out) --> tbl
 function m.mu_disty(cols,rows,  p) --> qty
   if cols.klass then return 0 end
   return m.adds(rows, Num.new(),
-    function(r) return m.disty(cols,r,p) end):mid() end
+    function(r) return m.disty(cols,r,p) end):mid() end 
 
 -- collect tree rows into out{rows,just}; recurse on sorted kids.
 local function showRows(node,cols,depth,op,out,    row,a,b,kids)
