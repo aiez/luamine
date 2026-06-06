@@ -20,6 +20,7 @@ local help = [[
   --budget=512     label/eval budget (acquire; ga ref = rows np+1..budget-np)
   --budget1=1000   oneplus1/sa/ls eval budget
   --dot=25         evals per progress letter
+  --repeats=20     acq shuffle+bob repeats per file
   --check=4        post-acquire top-N to evaluate
   -
 ## egs
@@ -509,14 +510,19 @@ eg["--bob"] = function(    data,best,d)
                {"win number", type(d.win(best)), "number"}) end
 
 -- batch CLI: 1 CSV -> 1 line "win disty file" (moot sweep).
-eg["--acq"] = function(    data,best,d,dy,ok,err)
+-- load file ONCE, then repeat shuffle+bob the.repeats times;
+-- print mean win + mean disty over the repeats. one line/file.
+eg["--acq"] = function(    data,win,dy,best,d,ok,err)
   ok, err = pcall(function()
     data = loadCsv(the.train)
     if not data then error("missing file") end
-    best, d = m.bob(data)
-    dy = lull.disty(data.cols, best, the.p)
+    win, dy = Num.new(), Num.new()
+    for _=1,the.repeats do
+      best, d = m.bob(data)
+      win:add(d.win(best))
+      dy:add(lull.disty(data.cols, best, the.p)) end
     print(string.format("%4.0f  %.4f  %s",
-                        d.win(best), dy, the.train)) end)
+                        win.mu, dy.mu, the.train)) end)
   if not ok then print(string.format("ERR   ---     %s  # %s",
                                      the.train, err)) end
   return true end
