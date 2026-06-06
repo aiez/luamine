@@ -112,6 +112,10 @@ function Num.mid(i) --> qty
 function Num.spread(i) --> qty
   return l.sd(i.n, i.m2) end
 
+-- mu +- k spreads -> lo,hi (legal range for mutants).
+function Num.lohi(i,k) --> lo,hi
+  return i.mu - k*i:spread(), i.mu + k*i:spread() end
+
 -- sigmoid-normalize v to 0..1; "?" passthrough
 function Num.norm(i,v) --> qty
   if v=="?" then return v end
@@ -292,7 +296,7 @@ function m.likes(data,row,nRows,nKlasses,  prior,out,v) --> qty
 function m.pick(col,v,   tmp,lo,hi,new) --> v
   if not col.mu then return l.pickDict(col.has) end
   tmp = (v and v ~= "?") and v or col.mu
-  lo, hi = col.mu - 3*col:spread(), col.mu + 3*col:spread()
+  lo, hi = col:lohi(3)
   new = tmp + col:spread() * l.irwinHall()
   return max(lo, min(hi, new)) end
 
@@ -324,8 +328,7 @@ function m.extrapolate(cols,a,b,c,F,CR,
         if vb=="?" or vc=="?" then out[col.at] = va
         else
           v = va + F*(vb-vc)
-          lo = col.mu - 4*col:spread()
-          hi = col.mu + 4*col:spread()
+          lo, hi = col:lohi(4)
           span = hi - lo + 1E-32
           out[col.at] = lo + (v - lo) % span end
       else
