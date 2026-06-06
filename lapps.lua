@@ -261,18 +261,33 @@ local function evolve(data,kid,iter,    pop,y,es,bob,bd,lob,h,c,d)
   return bob,lob end
 
 -- GA: tournament (Zitzler domination) + single-point crossover + mutate.
-function m.ga(data,    sel) --> bob,lob
-  sel = function(p,    a,b)              -- best of the.tour by betters
-    a = p[rand(#p)]
-    for _=2,the.tour do b = p[rand(#p)]
-      if lull.betters(data.cols, b, a) then a = b end end
-    return a end
-  return evolve(data, function(p,    mom,kid,xs,cut,dad)
-    mom,xs = sel(p), data.cols.x
-    kid    = l.copy(mom)
-    if rand() < the.cx then dad,cut = sel(p), rand(#xs-1)   -- splice
-      for j=cut+1,#xs do kid[xs[j].at] = dad[xs[j].at] end end
-    return lull.picks(data, kid, max(1, floor(the.mut*#xs))) end) end
+function m.ga(data,    select) --> bob,lob
+  like= function(row) return lull.near(data.cols,row,some)[1] end
+  mutate= function(row) 
+    return lull.picks(data, row, floor(the.cf*(#data.cols.x))) end
+  selects= function(t,      u) 
+    u={}; for _,r in pairs(t) do u[1+#u]=yes(t) end; return u end
+  yes= function(t,    a,b)  
+    a = t[rand(#t)]          
+    for _ = 2,the.tour do     
+      b = t[rand(#t)]      
+      if lull.betters(data.cols,like(b),like(a)) then a=b end end 
+    return a end                     
+  crossOver= function(n,pop,     u,mum,dad,cut)
+    u={}
+    while #u < n do
+      mum, dad = pop[rand(#pop)], pop[rand(#pop)]
+      u[1+#u] = copy(mum)
+      cut = rand((#data.cols.x) - 1)
+      for j,c in ipairs(data.cols.x) do
+        u[#u][c.at]= (j <= cut and mum or dad)[c.at] end end
+    return u end
+  -- ---------------
+  shuffle(data.rows)
+  some,pop = l.slice(data.rows,1,50), l.slice(data.rows,51)
+  for _ = 1,the.gens do
+    pop = crossOver(#pop, selects(map(pop,mutate))) end
+  return pop end
 
 -- DE/rand/1: extrapolate 3 distinct members; steady-state.
 function m.de(data) --> bob,lob

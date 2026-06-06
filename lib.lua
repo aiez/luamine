@@ -46,6 +46,9 @@ local abs,floor,log,max,rand,seed =
 
 -- ## list -----------------------------------------------------
 
+-- return samme
+function m.identity(x) return x end
+
 -- bind metatable; return decorated table
 function m.new(mt,t) --> t
   mt.__index=mt; return setmetatable(t,mt) end
