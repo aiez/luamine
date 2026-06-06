@@ -359,41 +359,44 @@ function m.de(data) --> bob,lob
 
 -- ## (1+1) search --------------------------------------------
 
--- mutate(s) -> list of candidates. accept(e,en,h,b) -> bool.
--- oracle(s) -> score. Returns bob, lob.
+-- (1+1) stepper. mutate(s)->candidates. accept(e,en,h,b)->bool.
+-- oracle(s)->disty. One step = one mutate batch, yields
+-- ("", kids, nil). Internal s,e + restart live here (search).
+-- Returns nil after `budget` evals. Best-tracking is external
+-- (see m.track).
 function m.oneplus1(data,mutate,accept,oracle,budget,restart,
-                    s,e,h,imp,bob,bd,lob) --> bob,lob
-  budget  = budget  or 1000
+                    s,e,h,imp,bd) --> stepper
+  budget  = budget  or the.budget1
   restart = restart or 0
+  oracle  = oracle  or defaultOracle(data)
   s, e    = l.copy(data.rows[rand(#data.rows)]), huge
-  h, imp  = 0, 0
-  bob, bd, lob = nil, huge, {}
-  while h < budget do
-    for _,sn in ipairs(mutate(s)) do
-      h = h + 1
-      local en = oracle(sn)
+  h, imp, bd = 0, 0, huge
+  return function(    kids,en)
+    if h >= budget then return end
+    kids = mutate(s)
+    for _,sn in ipairs(kids) do
+      h  = h + 1
+      en = oracle(sn)
       if accept(e, en, h, budget) then s, e = sn, en end
-      if en < bd then
-        bob, bd, imp = l.copy(sn), en, h
-        lob[1+#lob] = {h, bd, bob} end
+      if en < bd then bd, imp = en, h end
       if restart > 0 and h - imp > restart then
-        s, e, imp = l.copy(data.rows[rand(#data.rows)]), huge, h
-        break end
-      if h >= budget then break end end end
-  return bob, lob end
+        s, e, imp =
+          l.copy(data.rows[rand(#data.rows)]), huge, h end
+      if h >= budget then break end end
+    return "", kids end end
 
--- simulated annealing.
-function m.sa(data,oracle,budget,restart,    n) --> bob,lob
+-- simulated annealing (1+1). Returns a stepper.
+function m.sa(data,oracle,budget,restart,    n) --> stepper
   n = max(1, floor(the.mut * #data.cols.x))
   return m.oneplus1(data,
     function(s) return { lull.picks(data, s, n) } end,
     function(e,en,h,b)
       return en < e
           or rand() < exp((e-en) / (1 - h/b + 1E-32)) end,
-    oracle or defaultOracle(data), budget, restart or 0) end
+    oracle, budget, restart) end
 
--- local search.
-function m.ls(data,oracle,budget,restart,    p,tries) --> bob,lob
+-- local search (1+1). Returns a stepper.
+function m.ls(data,oracle,budget,restart,    p,tries) --> stepper
   p, tries = 0.5, 20
   return m.oneplus1(data,
     function(s,    out,c,sn,reps)
@@ -404,7 +407,7 @@ function m.ls(data,oracle,budget,restart,    p,tries) --> bob,lob
         out[1+#out] = sn end
       return out end,
     function(e,en) return en < e end,
-    oracle or defaultOracle(data), budget, restart or 100) end
+    oracle, budget, restart or 100) end
 
 -- ## egs ------------------------------------------------------
 local eg = {}
