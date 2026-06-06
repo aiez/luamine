@@ -339,6 +339,21 @@ function m.track(name, step, cols, rows,
   l.say("\n")
   return bob, lob end
 
+-- run a list of optimizers, merge their traces into one
+-- global-best timeline. opts = {{name,stepper},...}. Each record
+-- carries who/eval/gen/disty/nbr. Sort by eval, then keep only
+-- rows that beat the best disty seen across ALL optimizers.
+function m.race(data, opts,    all, lob, bd) --> lob
+  all = {}
+  for _,o in ipairs(opts) do
+    local _, lb = m.track(o[1], o[2], data.cols, data.rows)
+    for _,e in ipairs(lb) do all[1+#all] = e end end
+  l.keysort(all, function(e) return e.eval end)
+  lob, bd = {}, huge
+  for _,e in ipairs(all) do
+    if e.disty < bd then bd = e.disty; lob[1+#lob] = e end end
+  return lob end
+
 -- print y-goal table for a search: header, row0 = data averages (means),
 -- then each improvement in `lob` (new disty minima). Synthetic rows snapped
 -- to their nearest real row so the y-goals shown are real. Returns disty list.
