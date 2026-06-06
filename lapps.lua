@@ -323,12 +323,12 @@ function m.ga(data, better,
 -- optimizer's improvements {who,eval,gen,disty,nbr}. Each
 -- yielded synthetic row is snapped to its nearest real row
 -- (true y); disty is taken on that. Streams one step at a time.
--- Prints "." per step via l.say.
+-- Prints name's 1st letter per step via l.say.
 function m.track(name, step, cols, rows,
                  bob,bd,lob,h,nbr,d) --> bob,lob
   bob, bd, lob, h = nil, huge, {}, 0
   for gen,kids in step do
-    l.say(".")
+    l.say(name:sub(1,1))
     for _,r in ipairs(kids) do
       h   = h + 1
       nbr = lull.near(cols, r, rows, the.p)[1]
