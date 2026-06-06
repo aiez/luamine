@@ -354,24 +354,24 @@ function m.race(data, opts,    all, lob, bd) --> lob
     if e.disty < bd then bd = e.disty; lob[1+#lob] = e end end
   return lob end
 
--- print y-goal table for a search: header, row0 = data averages (means),
--- then each improvement in `lob` (new disty minima). Synthetic rows snapped
--- to their nearest real row so the y-goals shown are real. Returns disty list.
-function m.report(data,lob,    ys,rows,row,nbr,d,dists)
+-- print y-goal table for a race: header, row0 = data goal means,
+-- then one row per global-best improvement. Columns: who (which
+-- optimizer), eval, gen (blank for 1+1), disty, then y-goals.
+-- Pure format: records already carry disty + snapped row (nbr).
+function m.report(data, lob,    ys,rows,row,dists) --> dists
   ys   = data.cols.y
-  rows = {{"stage","eval","disty"}}                -- header row of cells
+  rows = {{"who","eval","gen","disty"}}
   for _,c in ipairs(ys) do rows[1][1+#rows[1]] = c.txt end
-  row = {"average","-","-"}                         -- row0 = mean of each goal
+  row  = {"average","-","-","-"}
   for _,c in ipairs(ys) do row[1+#row] = l.o(c.mu) end
   rows[1+#rows] = row
   dists = {}
-  for _,e in ipairs(lob) do                         -- e = {gen,eval,row}
-    nbr = lull.near(data.cols, e[3], data.rows, the.p)[1]
-    d   = lull.disty(data.cols, nbr, the.p);  dists[1+#dists] = d
-    row = {"gen "..e[1], e[2], l.o(d)}
-    for _,c in ipairs(ys) do row[1+#row] = l.o(nbr[c.at]) end
+  for _,e in ipairs(lob) do
+    dists[1+#dists] = e.disty
+    row = {e.who, e.eval, l.o(e.gen), l.o(e.disty)}
+    for _,c in ipairs(ys) do row[1+#row] = l.o(e.nbr[c.at]) end
     rows[1+#rows] = row end
-  l.tabulate(rows, {"<"}, "  ")                      -- col 1 left, rest right; 2-space gap
+  l.tabulate(rows, {"<"}, "  ")
   return dists end
 
 -- DE/rand/1: extrapolate 3 distinct members; steady-state.
