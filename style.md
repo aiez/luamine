@@ -7,45 +7,27 @@ dense, no filler. When extending it, drop articles/redundancy,
 favor fragments + tables, max info/line.
 
 ## Philosophy
-- **COI** compose, not inherit
-- **LoB** (Locality of Behavior) a type's methods + the funcs
-  operating on it live together (wrapper next to its algorithm).
-  Exception: cross-type families group by op -- all `.new`
-  ctors, all `.add`/`adds` may cluster.
-- **SSOT** config from one help str
-- **BOB** funcs <=5 lines -- warn not mandatory
-- **BAIL** one-line guards
-- **KISS** one func, one job
-- **R3** rule of three: don't wrap until 3rd use; 1-2 = inline
-  (egs don't count as "real" uses)
-- **DSL** when a pattern repeats, invent tiny notation + write
-  ONE interpreter. Keep the notation as data (string/table);
-  the engine stays small. See `## DSLs` below.
-- **ZIP** max logic/screen, min whitespace
-- **HINT** names = types
-- **ASCII only** (no `->`, `x` etc -- break a2ps PDF)
+Principles (COI LoB SSOT BOB BAIL KISS R3 DSL ZIP HINT, ASCII-only,
+CSV schema, "update" workflow) are language-neutral --
+see `../konfig/style_code.md`. Lua deltas only:
 - Indent 2, width <=65 everywhere; `local` all top funcs
 
-## DSLs (notation + one parser)
-Recurring shapes encoded as data, each read by one small engine:
+## DSLs
+Concept (notation-as-data + one interpreter) in konfig. Lua parsers:
 
-| notation | example | parser |
-|---|---|---|
-| **CSV header** = schema | `Clndrs Lbs- Mpg+ klass!` (Caps=Num, `X/-/+/!`=skip/min/max/klass) | `Cols.new` |
-| **per-file help string** = help+config | `local help=[[\n## options\n  --bins=10 desc\n## egs\n  --foo demo\n]]` | `l.section`/`l.flags`/`l.help` |
-| **test cases** = triples | `{"mid", sym:mid(), "a"}` | `l.chk` |
-| **Makefile self-doc** | `target: ## desc`, `Var ?= v # for X` | `help` gawk |
-
-Spot the repetition -> minimal syntax -> single interpreter.
-Adding a row/col/test/flag = new data, no new code.
+| notation | parser |
+|---|---|
+| CSV header | `Cols.new` |
+| help string | `l.section`/`l.flags`/`l.help` |
+| test triples | `l.chk` |
+| Makefile self-doc | `help` gawk |
 
 ## Names (HINT)
+Shared scalar vocab (`n s v at lo/hi mu/sd`, plurals=lists) in
+`../konfig/style_code.md`. Lua specifics:
 - `i` = self (every method; ctors don't take self)
-- `n` = int/count/idx | `s`/`v` = str/scalar
 - `t` = generic table | `fn`/`ok` = cb/bool
-- `at` = col idx | `lo`/`hi` = bounds | `mu`/`sd` = stats
 - `num`/`sym`/`col`/`node`/`row` = domain instances
-- Plurals (`cols`,`rows`,`xs`=feats,`ys`=goals) = lists
 
 ## Casing
 - `Pascal` = class + ctor (`Sym`,`Num`,`Confuse`)
@@ -134,26 +116,22 @@ or per-call override: `y`/`leaf`/`Sumr`). Deep single-consumer
 defaults may read `the` at the leaf (`bins`/`p`: `x or the.x`).
 
 ## CLI / help
-- Per-file `local help = [[...]]` string is the SSOT. Sections:
-  `# title` (one line), `(c) ...` (one line), `## options` (flag
-  decls), `## egs` (eg docs). `l.boot(eg,b4,name,help)` parses it
-  via `m.section`/`m.flags`.
-- One shared config: `the` lives in `lib` (`l.the`); each file
-  does `local the = l.the`. Each file's `l.boot` merges its own
-  `## options` defaults into `the` (last loader wins on overlap).
-- Option line: `[ -x ]  --longkey[=default]  desc`. Lines with
-  `=default` seed `the`; action lines (no `=`) don't.
-- Flags are **long-only** (`--bins`) except canonical shorts
-  `-t`(train), `-T`(test), `-h`(help). No first-char derivation;
-  unknown flag = `assert` "bad flag". No single-letter collisions.
-- Action: `--<name>` runs `eg["--<name>"]()`
-- `l.main` auto-intercepts: `--all`, `--the`, `-h`/`--help`.
-  Don't define these as egs.
-- `l.help(name,h)` prints title (`# ...`), `(c)` line,
-  OPTIONS (`## options`), ACTIONS (`## egs`) -- all from the
-  caller's header `h`.
-- `make check-headers` lints per-file: `eg["--X"]` defined but
-  not in `## egs` = FAIL; `## egs --X` with no `eg["--X"]` = warn.
+Protocol (SSOT help string; long flags + canonical `-t -T -h`;
+`--name` action; option lines seed config) in
+`../konfig/style_code.md`. Lua impl:
+- `l.boot(eg,b4,name,help)` parses `## options`/`## egs` via
+  `m.section`/`m.flags`. Help string sections: `# title`, `(c)`,
+  `## options`, `## egs`.
+- Shared config `the` lives in `lib` (`l.the`); each file does
+  `local the = l.the`. Each `l.boot` merges its own `## options`
+  defaults (last loader wins on overlap).
+- Option line: `[ -x ]  --longkey[=default]  desc`. Unknown flag =
+  `assert` "bad flag"; no single-letter collisions.
+- `l.main` auto-intercepts `--all`, `--the`, `-h`/`--help` -- don't
+  define these as egs.
+- `l.help(name,h)` prints `# title`, `(c)`, OPTIONS, ACTIONS from h.
+- `make check-headers` lints: `eg["--X"]` not in `## egs` = FAIL;
+  `## egs --X` with no `eg["--X"]` = warn.
 
 ## Eg pattern (chk + pcall driver)
 Each eg returns `(flag,msg)` via `l.chk`. Driver pcalls + tracks.
@@ -175,6 +153,7 @@ eg["--Sym"] = function(    sym)
 - `--all`: prints `-- name` per eg, summary + fail list
 
 ## Module convention
+("Standalone + importable" rule in konfig.) This gist's split:
 - `lib.lua` -- generic helpers (list/stats/csv/cli/o/Confuse).
   Self-contained.
 - `lull.lua` -- AI primitives (Num/Sym/Cols/dist*/tree/...).
@@ -182,26 +161,13 @@ eg["--Sym"] = function(    sym)
 - Apps (`ltree.lua`, ...) -- one task per file.
   `require"lib" + "lull"`.
 
-Each file standalone-runnable AND importable.
-
 ## CSV
-Header row names cols. Caps first letter = `Num`, else `Sym`.
-Suffix: `X`=skip, `-`=goal min, `+`=goal max, `!`=klass.
-Rows sorted ascending by `disty` (lower = better).
-
-```csv
-Clndrs, Volume, HpX, Lbs-, Acc+, Mpg+
-4,      90,     48,  1985, 21.5, 40
-```
+Schema (Caps=`Num`, `X/-/+/!`, rows sorted by `disty`) in
+`../konfig/style_code.md`. Lua: header parsed by `Cols.new`.
 
 ## Header file (gist landing)
-Filename starts with `,` (comma, ASCII 44) so it sorts first.
-Avoid `+` (vim cmd flag), `!` (shell history), `~` (ambiguous).
-Contains: copyright HTML, hero image, badge row, recursive
-subtitle, short URL, Files TOC.
-
-TOC anchors: gist format `#file-<name>-<ext>` (lowercase,
-dots/punct stripped).
+Structure (comma-prefix sort, badges, man-page sections, TOC
+anchors `#file-name-ext`) in `../konfig/style_gist.md`.
 
 ## Section markers
 Two levels:
@@ -229,11 +195,8 @@ Ignores live in Makefile `check` target (var `Ignore`).
 No `.luacheckrc`, no per-file `-- luacheck: ignore`. SSOT.
 
 ## On "update"
-1. Re-read this file
-2. Audit every file in gist
-3. **Print plan** of changes (file -> what)
-4. **Pause for confirmation**
-5. On approval: apply
+Workflow (re-read -> audit -> print plan -> pause -> apply) in
+`../konfig/style_code.md`. Re-read THIS file too (Lua specifics).
 
 ## Known fossils
 - Per-func `--` comments missing in older code

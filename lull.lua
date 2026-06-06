@@ -244,6 +244,17 @@ function m.disty(cols,row,  p,    d,n) --> qty
     n,d = n+1, d + abs(c:norm(row[c.at]) - c.goal)^p end
   return (d/n)^(1/p) end
 
+-- Zitzler continuous domination: true iff a "betters" b over y-goals.
+-- Per goal, x = closeness to ideal (1=best). Smooth, total order.
+function m.betters(cols,a,b,    s1,s2,ys,n,x,y) --> bool
+  s1,s2,ys = 0,0,cols.y; n = #ys
+  for _,c in ipairs(ys) do
+    x = 1 - abs(c:norm(a[c.at]) - c.goal)
+    y = 1 - abs(c:norm(b[c.at]) - c.goal)
+    s1 = s1 - exp((x - y)/n)
+    s2 = s2 - exp((y - x)/n) end
+  return s1/n < s2/n end
+
 -- rows sorted asc by Minkowski distx to query (k-NN ready).
 -- Self-as-query (same table ref) parked at end (d=2 > max 1).
 function m.near(cols,query,rows,  p) --> rows

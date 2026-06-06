@@ -15,7 +15,7 @@ local help = [[
   --np=30          GA/DE population
   --gens=30        GA generations
   --tour=5         GA tournament size
-  --cx=0.5         GA crossover prob (uses extrapolate)
+  --cx=0.5         GA crossover prob (single-point, 2 parents)
   --mut=0.2        GA mutation rate (frac of x-cols)
   --de_iter=30     DE iterations
   --budget1=1000   oneplus1/sa/ls eval budget
@@ -239,83 +239,48 @@ function m.bob(data,score,
   best = l.keysort(l.slice(sorted, 1, the.check), d.y)[1]
   return best, d end
 
--- ## evolve (GA + DE share skeleton) --------------------------
+-- ## evolve (steady-state core; GA + DE share it) -------------
 
--- default oracle: disty over y goals.
+-- disty oracle: score(row) -> distance to ideal (lower=better).
 local function defaultOracle(data)
-  return function(r)
-    return lull.disty(data.cols, r, the.p) end end
+  return function(r) return lull.disty(data.cols, r, the.p) end end
 
--- seed best-so-far from initial pop scores.
--- Returns h (=#pop), bob (best row), bd (best score), lob.
-local function seedBest(pop,es,    h,bob,bd,lob)
-  h, bob, bd, lob = #pop, nil, huge, {}
-  for j=1,#pop do
-    if es[j] < bd then
-      bd, bob = es[j], pop[j]
-      lob[1+#lob] = {h,bd,pop[j]} end end
-  return h, bob, bd, lob end
-
--- pop-based evolve.  nextGen(pop,oracle,data,i) -> row.
--- generational=true: build new pop each iter.
--- generational=false: in-place steady-state (DE-style).
--- oracle(row) -> score (lower=better). Default = disty.
--- Returns bob (best row), lob ({{h,score,row},...}).
-function m.evolve(data,nextGen,generational,iter,np,oracle,
-                  pop,es,h,bob,bd,lob) --> bob,lob
-  np     = np     or the.np
-  oracle = oracle or defaultOracle(data)
-  pop = l.shuffle(l.copy(data.rows))
-  pop = l.map(l.slice(pop, 1, np), l.copy)
-  es  = l.map(pop, oracle)
-  h, bob, bd, lob = seedBest(pop, es)
-  for _=1,iter do
-    local nxtP, nxtE = generational and {} or pop,
-                       generational and {} or es
+-- steady-state search. kid(pop,i) -> child. Best tracked by disty.
+-- Returns bob (best row), lob ({{evals,score,row},...}).
+local function evolve(data,kid,iter,    pop,y,es,bob,bd,lob,h,c,d)
+  pop = l.slice(l.shuffle(l.copy(data.rows)), 1, the.np)
+  y   = defaultOracle(data)
+  es,bob,bd,lob,h = l.map(pop,y), nil, huge, {}, #pop
+  for i,e in ipairs(es) do
+    if e < bd then bd,bob = e,pop[i]; lob[1+#lob] = {h,bd,pop[i]} end end
+  for _=1, iter or the.gens do
     for i=1,#pop do
-      local child = nextGen(pop, oracle, data, i)
-      local d = oracle(child); h = h + 1
-      if generational then
-        nxtP[1+#nxtP], nxtE[1+#nxtE] = child, d
-      elseif d < es[i] then
-        pop[i], es[i] = child, d end
-      if d < bd then
-        bd, bob = d, child; lob[1+#lob] = {h,bd,child} end end
-    if generational then pop, es = nxtP, nxtE end end
-  return bob, lob end
+      c = kid(pop,i); d = y(c); h = h+1
+      if d < es[i] then pop[i],es[i] = c,d end
+      if d < bd    then bd,bob = d,c; lob[1+#lob] = {h,bd,c} end end end
+  return bob,lob end
 
--- GA: tournament + cross + mutate; generational.
-function m.ga(data,oracle,gens,np,
-              tourney,nextGen) --> bob,lob
-  tourney = function(pop,fn,k,    best,bv,r,v)
-    k = k or the.tour
-    best = pop[rand(#pop)]; bv = fn(best)
-    for _=2,k do
-      r = pop[rand(#pop)]; v = fn(r)
-      if v < bv then best, bv = r, v end end
-    return best end
-  nextGen = function(pop,fn,d,    parent,r,child)
-    parent = tourney(pop, fn)
-    r      = l.anys(pop, 2)
-    child  = (rand() < the.cx)
-       and lull.extrapolate(d.cols.x, parent, r[1], r[2], the.F)
-       or  l.copy(parent)
-    return lull.picks(d, child,
-                      max(1, floor(the.mut * #d.cols.x))) end
-  return m.evolve(data, nextGen, true,
-                  gens or the.gens, np, oracle) end
+-- GA: tournament (Zitzler domination) + single-point crossover + mutate.
+function m.ga(data,    sel) --> bob,lob
+  sel = function(p,    a,b)              -- best of the.tour by betters
+    a = p[rand(#p)]
+    for _=2,the.tour do b = p[rand(#p)]
+      if lull.betters(data.cols, b, a) then a = b end end
+    return a end
+  return evolve(data, function(p,    mom,kid,xs,cut,dad)
+    mom,xs = sel(p), data.cols.x
+    kid    = l.copy(mom)
+    if rand() < the.cx then dad,cut = sel(p), rand(#xs-1)   -- splice
+      for j=cut+1,#xs do kid[xs[j].at] = dad[xs[j].at] end end
+    return lull.picks(data, kid, max(1, floor(the.mut*#xs))) end) end
 
--- DE/rand/1: extrapolate 3 distinct pop members; steady-state.
-function m.de(data,oracle,iter,np,    nextGen) --> bob,lob
-  nextGen = function(pop,fn,d,i,    idxs,seen,r)
-    idxs, seen = {}, {[i]=true}
-    while #idxs < 3 do
-      r = rand(#pop)
-      if not seen[r] then seen[r]=true; idxs[1+#idxs]=r end end
-    return lull.extrapolate(d.cols.x,
-             pop[idxs[1]], pop[idxs[2]], pop[idxs[3]], the.F) end
-  return m.evolve(data, nextGen, false,
-                  iter or the.de_iter, np, oracle) end
+-- DE/rand/1: extrapolate 3 distinct members; steady-state.
+function m.de(data) --> bob,lob
+  return evolve(data, function(p,_,    a)
+    repeat a = l.anys(p,3)
+    until a[1]~=a[2] and a[1]~=a[3] and a[2]~=a[3]
+    return lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F) end,
+    the.de_iter) end
 
 -- ## (1+1) search --------------------------------------------
 
