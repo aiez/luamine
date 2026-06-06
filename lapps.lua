@@ -2,7 +2,7 @@
 -- conventions:
 --   tiny.cc/lull#file-style-md
 local help = [[
-# Apps: cluster, classify, acquire, bob, ga, de, sa, ls
+# Apps: cluster, classify, acquire, bob, ga, de, sa, ls, race
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
 ## options
   -t  --train=~/gits/moot/optimize/misc/auto93.csv  train CSV
@@ -30,6 +30,7 @@ local help = [[
   --de         differential evolution
   --sa         simulated annealing (1+1)
   --ls         local search (1+1)
+  --race       race ga+sa+ls -> merged best-trace table
   --bob        split + acquire + tree + check -> best row
   --acq        batch CLI: 1 csv -> "win disty file"
   --sample     gen N synth rows via ftree + DE per leaf
@@ -435,6 +436,13 @@ function m.ls(data,oracle,budget,restart,    p,tries) --> stepper
     oracle, budget, restart or 100) end
 
 -- ## egs ------------------------------------------------------
+
+-- run a race, print its table, assert it found & improved.
+local function runRace(data, opts,    d) --> ok,fail
+  d = m.report(data, m.race(data, opts))
+  return l.chk({"some rows", #d > 0,            true},
+               {"improved",  #d>0 and d[#d]<=d[1], true}) end
+
 local eg = {}
 
 eg["--kmeans"] = function(    data,clusters,errs,n)
@@ -512,30 +520,26 @@ eg["--acq"] = function(    data,best,d,dy,ok,err)
                                      the.train, err)) end
   return true end
 
-eg["--ga"] = function(    data,better,bob,lob,d)
-  data    = pickData()
-  the.np, the.cr, the.gens = 50, 0.25, 50        -- demo defaults
-  better  = m.knn(data)
-  bob, lob = m.track(m.ga(data, better), better) -- search + bookkeeping
-  d = m.report(data, lob)                         -- print table; d = disty/improvement
-  return l.chk({"bob is row",  bob ~= nil,        true},
-               {"improved",    d[#d] < d[1],      true}) end
-
-eg["--sa"] = function(    data,bob,lob,d)
+eg["--ga"] = function(    data)
   data = pickData()
-  bob, lob = m.sa(data, nil, 100, 0)
-  d = lull.disty(data.cols, bob, the.p)
-  return l.chk({"bob is row",   bob ~= nil, true},
-               {"lob nonempty", #lob > 0,   true},
-               {"d finite",     d == d,     true}) end
+  the.np, the.cr, the.gens = 50, 0.25, 50
+  return runRace(data, {{"ga", m.ga(data, m.knn(data))}}) end
 
-eg["--ls"] = function(    data,bob,lob,d)
+eg["--sa"] = function(    data)
   data = pickData()
-  bob, lob = m.ls(data, nil, 100, 50)
-  d = lull.disty(data.cols, bob, the.p)
-  return l.chk({"bob is row",   bob ~= nil, true},
-               {"lob nonempty", #lob > 0,   true},
-               {"d finite",     d == d,     true}) end
+  return runRace(data, {{"sa", m.sa(data)}}) end
+
+eg["--ls"] = function(    data)
+  data = pickData()
+  return runRace(data, {{"ls", m.ls(data)}}) end
+
+eg["--race"] = function(    data)
+  data = pickData()
+  the.np, the.cr, the.gens = 50, 0.25, 50
+  return runRace(data, {
+    {"ga", m.ga(data, m.knn(data))},
+    {"sa", m.sa(data)},
+    {"ls", m.ls(data)}}) end
 
 eg["--de"] = function(    data,bob,lob,d)
   data = pickData()
