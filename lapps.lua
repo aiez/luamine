@@ -491,11 +491,20 @@ eg["--acquire"] = function(    data,lab,was)
   the.start = was
   return l.chk({"labeled grew", #lab.rows > 10, true}) end
 
-eg["--sample"] = function(    data,synth)
-  data = pickData()
+-- gen 50 synth rows, then score each with the anomaly detector.
+-- DE blends 3 leaf rows, so most synth should fall in the body
+-- (cdf < 0.9); count how many land in the tail.
+eg["--sample"] = function(    data,synth,det,bad)
+  data  = pickData()
   synth = m.sample(data, 50)
-  return l.chk({"n synth", #synth, 50},
-               {"row len", #synth[1], #data.cols.all}) end
+  det   = m.anomalyDetector(data)
+  bad   = 0
+  for _,r in ipairs(synth) do
+    if det(r) > 0.9 then bad = bad + 1 end end
+  l.say(("anomalous synth: %d/%d\n"):format(bad, #synth))
+  return l.chk({"n synth",     #synth, 50},
+               {"row len",     #synth[1], #data.cols.all},
+               {"mostly sane", bad < #synth/2, true}) end
 
 eg["--anomaly"] = function(    data,det,known,outlier)
   data = pickData()
