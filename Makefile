@@ -98,7 +98,7 @@ CSVS = ls $(HOME)/gits/moot/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
 ~/tmp/lull_acq.log: ## run --acq on all moot/optimize csvs
 	@mkdir -p ~/tmp
 	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --acq' | tee $@
-	@cut -d \  -f 3 $@ | sort -n | fmt -71
+	@gawk '{print $$1}' $@ | sort -n | fmt -71
 
 ~/tmp/lull_race.log: ## race all moot/optimize csvs
 	@mkdir -p ~/tmp

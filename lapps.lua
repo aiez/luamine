@@ -230,6 +230,7 @@ function m.anomalyDetector(data,    tree) --> fn(row)->qty
 function m.bob(data,score,
                d,rows,h,trH,teH,lab,tree,sorted,best)
   score = score or m.acquireBayes
+  --score = score or m.acquireCentroid
   d     = data:dxdy()
   rows  = l.shuffle(l.copy(data.rows))
   h     = floor(#rows/2)
