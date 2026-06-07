@@ -500,7 +500,8 @@ eg["--sample"] = function(    data,synth,det,bad)
   det   = m.anomalyDetector(data)
   bad   = 0
   for _,r in ipairs(synth) do
-    if det(r) > 0.9 then bad = bad + 1 end end
+    local cdf = det(r)
+    if cdf < 0.1 or cdf > 0.9 then bad = bad + 1 end end
   l.say(("anomalous synth: %d/%d\n"):format(bad, #synth))
   return l.chk({"n synth",     #synth, 50},
                {"row len",     #synth[1], #data.cols.all},
@@ -512,7 +513,8 @@ eg["--anomaly"] = function(    data,det,known,outlier)
   known = data.rows[1]
   outlier = {}; for i,c in ipairs(data.cols.all) do
     outlier[i] = c.mu and 1E6 or known[i] end
-  return l.chk({"known in body", det(known)   < 0.9, true},
+  return l.chk({"known in body", det(known) > 0.1 and det(known) < 0.9,
+                                  true},
                {"outlier tail",  det(outlier) > 0.9, true}) end
 
 eg["--bob"] = function(    data,best,d)
