@@ -36,7 +36,7 @@ local help = [[
   --bob        split + acquire + tree + check -> best row
   --acq        batch CLI: 1 csv -> "win disty file"
   --sample     gen N synth rows via ftree + DE per leaf
-  --anomaly    ftree + 1-NN-in-leaf distance
+  --anomaly    ftree + 1-NN-in-leaf dist CDF (tail=anomaly)
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m   = {}
@@ -211,15 +211,20 @@ function m.sample(data,N,    tree,leafs,out,leaf,rs) --> rows
         data.cols.x, rs[1], rs[2], rs[3], the.F) end end
   return out end
 
--- anomaly detector. Returns closure: row -> dist-to-1NN-in-leaf.
--- Caller compares to threshold. Tree built once.
-function m.anomalyDetector(data,    tree) --> fn(row)->qty
+-- anomaly detector. Build ftree once, then CALIBRATE a Num over
+-- every training row's 1-NN-in-leaf x-dist (near() skips self).
+-- Returns closure: row -> that dist's CDF position (0..1) in the
+-- calibrated Num (norm's 1.7 makes sigmoid ~= normal CDF).
+-- Tails are anomalies: cdf < 0.1 or > 0.9 (outside 10..90).
+function m.anomalyDetector(data,    tree,dn,d1) --> fn(row)->cdf
   tree = data:ftree()
-  return function(row,    leaf,nn)
+  dn   = Num.new()
+  d1   = function(row,    leaf,nn)        -- 1-NN-in-leaf x-dist
     leaf = lull.relevant(tree, row)
     nn   = lull.near(data.cols, row, leaf, the.p)[1]
-    if not nn then return huge end
-    return lull.distx(data.cols, row, nn, the.p) end end
+    return nn and lull.distx(data.cols, row, nn, the.p) or huge end
+  for _,row in ipairs(data.rows) do dn:add(d1(row)) end
+  return function(row) return dn:norm(d1(row)) end end
 
 -- ## bob: active-tree-check pipeline ---------------------------
 
@@ -492,15 +497,14 @@ eg["--sample"] = function(    data,synth)
   return l.chk({"n synth", #synth, 50},
                {"row len", #synth[1], #data.cols.all}) end
 
-eg["--anomaly"] = function(    data,det,d,outlier,known)
+eg["--anomaly"] = function(    data,det,known,outlier)
   data = pickData()
   det = m.anomalyDetector(data)
   known = data.rows[1]
-  d = det(known)
   outlier = {}; for i,c in ipairs(data.cols.all) do
     outlier[i] = c.mu and 1E6 or known[i] end
-  return l.chk({"known close", d < 0.5, true},
-               {"outlier far", det(outlier) > d, true}) end
+  return l.chk({"known in body", det(known)   < 0.9, true},
+               {"outlier tail",  det(outlier) > 0.9, true}) end
 
 eg["--bob"] = function(    data,best,d)
   data = pickData()
