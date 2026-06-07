@@ -508,11 +508,15 @@ eg["--sample"] = function(    data,synth,det,bad)
                {"mostly sane", bad < #synth/2, true}) end
 
 eg["--anomaly"] = function(    data,det,known,outlier)
-  data = pickData()
-  det = m.anomalyDetector(data)
-  known = data.rows[1]
-  outlier = {}; for i,c in ipairs(data.cols.all) do
-    outlier[i] = c.mu and 1E6 or known[i] end
+  data  = pickData()
+  det   = m.anomalyDetector(data)        -- row-level scorer
+  known = data.rows[1]                    -- a real (normal) row
+  -- fabricate ONE fake row: clone known, but slam every numeric
+  -- cell to 1E6 (off the map). Built cell-by-cell only because a
+  -- row IS a list of cells -- this is NOT per-column thresholds.
+  outlier = l.copy(known)
+  for _,c in ipairs(data.cols.x) do
+    if c.mu then outlier[c.at] = 1E6 end end
   return l.chk({"known in body", det(known) > 0.1 and det(known) < 0.9,
                                   true},
                {"outlier tail",  det(outlier) > 0.9, true}) end
