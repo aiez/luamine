@@ -108,8 +108,8 @@ CSVS = ls $(HOME)/gits/moot/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
 ~/tmp/lullacq.txt: ## acq all moot csvs -> tee + win-col summary
 	@mkdir -p ~/tmp
 	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --acq' | tee $@
-	@gawk '{print $$1}' $@ | sort -n | fmt -60
-	@echo "n = $$(wc -l < $@)"
+	@gawk '{print $$1}' $@ | sort -n | fmt
+	@echo "n = $$(wc -l < $@)  ($$(gawk '{print $$1}' $@ | sort -n | fmt | wc -w) shown)"
 
 ## pdf — reuse konfig's rule, feed it lua style + `-- @@` page splits via knobs
 
