@@ -3,6 +3,8 @@
 
 (c) 2026 Tim Menzies <timm@ieee.org>, MIT license
 
+*Version: 2026-06-11*
+
 Ryan Dahl says the era of human-written code is ending.
 Jensen Huang advises against learning to code. The new
 orthodoxy is that nobody needs to read programs anymore —
