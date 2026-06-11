@@ -163,7 +163,7 @@ hr{border:none;border-top:2px solid #eee;margin:2em 0}
 endef
 export HTMLCSS
 
-%.html: %.md ## render md -> styled standalone html via pandoc
+%.html: %.md Makefile ## md -> styled html (re-renders on css edit)
 	@echo "$$HTMLCSS" > /tmp/$*-css.html
 	pandoc $< -f gfm -s --toc --toc-depth=2 \
 	  --metadata title="$*" -H /tmp/$*-css.html -o $@
