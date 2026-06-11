@@ -27,34 +27,49 @@ local abs,floor,log = math.abs, math.floor, math.log
 local max,rand,seed = math.max, math.random, math.randomseed
 
 -- ## list
+-- bind metatable mt to t (mt.__index=mt); return t
 function m.new(mt,t) mt.__index=mt; return setmetatable(t,mt) end
+-- sort t in place; return t
 function m.sort(t,fn) table.sort(t,fn); return t end
+-- append x to t; return x
 function m.push(t,x) t[1+#t]=x; return x end
+-- closure: nth field of a row
 function m.nth(n) return function(t) return t[n] end end
+-- closure: less-than on field n
 function m.lt(n) return function(a,b) return a[n] < b[n] end end
+-- closure: greater-than on field n
 function m.gt(n) return function(a,b) return a[n] > b[n] end end
+-- one random item of t
 function m.any(t) return t[rand(#t)] end
+-- Irwin-Hall(3): ~normal sample, mean 0, sd 1
 function m.irwinHall() return 2*(rand()+rand()+rand()-1.5) end
 
+-- apply fn to each item -> new list
 function m.map(t,fn,    u)
   u={}; for _,v in ipairs(t) do u[1+#u]=fn(v) end; return u end
 
+-- apply fn(k,v) over dict -> new list
 function m.kap(t,fn,    u)
   u={}; for k,v in pairs(t) do u[1+#u]=fn(k,v) end; return u end
 
+-- dict values -> new list
 function m.list(t,    u)
   u={}; for _,v in pairs(t) do u[1+#u]=v end; return u end
 
+-- sort by fn-derived key (decorate-sort-undecorate)
 function m.keysort(t,fn,cmp,    d)
   d = function(x) return {fn(x),x} end
   return m.map(m.sort(m.map(t,d),(cmp or m.lt)(1)),m.nth(2)) end
 
+-- n random items (with replacement)
 function m.anys(t,n,    u)
   u={}; for _=1,n do u[1+#u]=m.any(t) end; return u end
 
+-- shallow copy of list part of t
 function m.copy(t,    u)
   u={}; for i,v in ipairs(t) do u[i]=v end; return u end
 
+-- t[lo..hi] inclusive; negatives count from end
 function m.slice(t,lo,hi,    u,n)
   n  = #t
   lo = lo or 1; if lo < 0 then lo = n + 1 + lo end
@@ -63,16 +78,19 @@ function m.slice(t,lo,hi,    u,n)
   u={}; for i=lo,hi do u[1+#u]=t[i] end
   return u end
 
+-- Fisher-Yates shuffle, in place; return t
 function m.shuffle(t,    j)
   for i=#t,2,-1 do j=rand(i); t[i],t[j] = t[j],t[i] end
   return t end
 
+-- weighted random key from dict {k=weight}
 function m.pickDict(dct,    s,r)
   s=0; for _,v in pairs(dct) do s = s + v end
   r = s * rand()
   for k,v in pairs(dct) do
     r = r - v; if r <= 0 then return k end end end
 
+-- index of min-by-fn item (cmp=m.gt for max)
 function m.argmin(t,fn,cmp,    best,bv,v)
   cmp = cmp or function(a,b) return a < b end
   best, bv = 1, fn(t[1])
@@ -80,6 +98,7 @@ function m.argmin(t,fn,cmp,    best,bv,v)
     v = fn(t[i]); if cmp(v,bv) then best,bv = i,v end end
   return best end
 
+-- print rows as aligned table; just[c]="<" left-pads
 function m.tabulate(rows,just,gap,    w,line,s)
   gap, w = gap or " ", {}
   for _,row in ipairs(rows) do
@@ -92,27 +111,33 @@ function m.tabulate(rows,just,gap,    w,line,s)
     print(table.concat(line,gap)) end end
 
 -- ## stats
+-- stdev from welford state n,m2
 function m.sd(n,m2) return n<2 and 0 or (m2/(n-1))^0.5 end
 
+-- online update of n,mu,m2 for one value v
 function m.welford(v,n,mu,m2,w,    d)
   w = w or 1
   n=n+w; d=v-mu; mu=mu+w*d/n; return n,mu, m2+w*d*(v-mu) end
 
+-- batch mu,sd of a list, via welford
 function m.welfords(xs,    n,mu,m2)
   n,mu,m2=0,0,0
   for _,v in ipairs(xs) do n,mu,m2=m.welford(v,n,mu,m2) end
   return mu, m.sd(n,m2) end
 
+-- highest-count key of dict
 function m.mode(t,    out,N)
   N=-1; for k,n in pairs(t) do if n>N then out,N=k,n end end
   return out end
 
+-- shannon entropy (bits) of dict counts
 function m.ent(t,    e,N)
   e,N=0,0
   for _,n in pairs(t) do N=N+n end
   for _,n in pairs(t) do e=e - n/N * log(n/N,2) end
   return e end
 
+-- count of t[i]<=x (or <x if strict) in sorted t
 function m.bisect(t,x,strict,    lo,hi,mid,go)
   lo,hi = 1,#t
   while lo<=hi do mid=(lo+hi)//2
@@ -120,11 +145,13 @@ function m.bisect(t,x,strict,    lo,hi,mid,go)
     if go then lo=mid+1 else hi=mid-1 end end
   return lo-1 end
 
+-- pooled stdev of two raw samples
 function m.pooledSd(xs,ys,    nx,sx,ny,sy)
   nx,sx = #xs, (select(2, m.welfords(xs)))
   ny,sy = #ys, (select(2, m.welfords(ys)))
   return (((nx-1)*sx*sx + (ny-1)*sy*sy)/(nx+ny-2))^0.5 end
 
+-- Cliff's delta effect size; ys pre-sorted
 function m.cliffsDelta(xs,ys,    n,p,ngt,nlt)
   n,p,ngt,nlt = #xs,#ys,0,0
   for _,v in ipairs(xs) do
@@ -132,6 +159,7 @@ function m.cliffsDelta(xs,ys,    n,p,ngt,nlt)
     nlt = nlt + (p - m.bisect(ys,v)) end
   return abs(ngt-nlt)/(n*p) end
 
+-- Kolmogorov-Smirnov max CDF gap; both pre-sorted
 function m.ks(xs,ys,    n,p,d,gap)
   n,p,d = #xs,#ys,0
   gap = function(v)
@@ -140,6 +168,7 @@ function m.ks(xs,ys,    n,p,d,gap)
   for _,v in ipairs(ys) do d=max(d,gap(v)) end
   return d end
 
+-- xs,ys same? all of: mid gap<=eps, cliffs, ks
 function m.same(xs,ys,eps,cliffs,ksconf,    n,p,a,b)
   eps, cliffs, ksconf = eps or 0, cliffs or 0.195, ksconf or 1.36
   a,b = m.sort({table.unpack(xs)}), m.sort({table.unpack(ys)})
@@ -148,6 +177,7 @@ function m.same(xs,ys,eps,cliffs,ksconf,    n,p,a,b)
   if m.cliffsDelta(a,b)>cliffs then return false end
   return m.ks(a,b) <= ksconf*((n+p)/(n*p))^0.5 end
 
+-- dict[k]=nums -> all keys stats-same as best mu
 function m.topTier(dict,cmp,eps,cliffs,ksconf,
                    out,names,best,cand,th)
   out={}
@@ -165,14 +195,17 @@ function m.topTier(dict,cmp,eps,cliffs,ksconf,
 
 -- ## Confuse
 local Confuse = {}
+-- ctor: confusion matrix counts + klass set
 function Confuse.new(file)
   return m.new(Confuse, {t={}, klasses={}, file=file or ""}) end
 
+-- bump count for (want,got) pair
 function Confuse.add(i,want,got)
   i.t[want]       = i.t[want] or {}
   i.t[want][got]  = (i.t[want][got] or 0) + 1
   i.klasses[want], i.klasses[got] = true, true end
 
+-- per-klass {tn,fn,fp,tp,acc,pred,pf,pd,...}
 function Confuse.scores(i,    out,tn,fn,fp,tp,n)
   out = {}
   for klass in pairs(i.klasses) do
@@ -192,6 +225,7 @@ function Confuse.scores(i,    out,tn,fn,fp,tp,n)
       pd  =100*tp/(tp+fn+1e-32)} end
   return out end
 
+-- print confusion stats as formatted table
 function Confuse.show(i,    hdr,row)
   hdr = "%5s %5s %5s %5s %5s %5s %5s %5s %5s %-8s %s"
   row = "%5d %5d %5d %5d %5.0f %5.0f %5.0f %5.0f %5d %-8s %s"
@@ -202,9 +236,11 @@ function Confuse.show(i,    hdr,row)
       r.acc, r.pred, r.pf, r.pd, r.n, r.klass, r.file)) end end
 
 -- ## io
+-- coerce str -> bool | num | str
 function m.thing(s)
   return s=="true" or (s~="false" and (tonumber(s) or s)) end
 
+-- pretty-print any value -> str (sorted dict keys)
 function m.o(x,    u,kv)
   if type(x)=="number" then
     return floor(x)==x and floor(x) or ("%.2f"):format(x) end
@@ -213,15 +249,20 @@ function m.o(x,    u,kv)
   u = #x>0 and m.map(x,m.o) or m.sort(m.kap(x,kv))
   return "{"..table.concat(u,", ").."}" end
 
+-- print "tag = o(x)"; return x
 function m.o2(s,x) print(s.." =", m.o(x)); return x end
+-- write s to stderr now; no newline
 function m.say(s) io.stderr:write(s); io.stderr:flush() end
+-- strip leading/trailing whitespace
 function m.trim(s) return s:match"^%s*(.-)%s*$" end
+-- expand leading $MOOT (env or ~/gits/moot) and ~
 function m.path(s,    home)
   home = os.getenv"HOME" or "~"
   s = s:gsub("^%$MOOT",
              os.getenv"MOOT" or home.."/gits/moot")
   return (s:gsub("^~",home)) end
 
+-- cases {tag,got,want[,tol]}; print each; ok,fail
 function m.chk(...)
   for _,c in ipairs{...} do
     m.o2(c[1], c[2])
@@ -229,6 +270,7 @@ function m.chk(...)
       return false, c[1] end end
   return true end
 
+-- iter csv rows; cells coerced via thing
 function m.csv(filename,    f)
   filename = m.path(filename)
   f = io.open(filename); assert(f, "cannot open: "..filename)
@@ -241,14 +283,17 @@ function m.csv(filename,    f)
     else f:close() end end end
 
 -- ## cli
+-- body of "## name" section of text
 function m.section(text,name,    pat)
   pat = "\n##%s+"..name:gsub("%W","%%%1").."%s-\n(.-)\n##%s"
   return (("\n"..text.."\n## "):match(pat)) or "" end
 
+-- print indented flag lines of a help section
 function m.flags(text,name)
   for line in (m.section(text,name).."\n"):gmatch"(.-)\n" do
     if line:match"^%s*%-" then print("  "..line) end end end
 
+-- print title, (c), OPTIONS, ACTIONS from help text
 function m.help(name,help,    title,cr)
   title = ("\n"..help):match"\n# ([^\n]+)" or ""
   cr    = ("\n"..help):match"\n(%(c%)[^\n]+)" or ""
@@ -257,12 +302,14 @@ function m.help(name,help,    title,cr)
   print("\nOPTIONS"); m.flags(help,"options")
   print("\nACTIONS"); m.flags(help,"egs") end
 
+-- run one eg with seed reset + pcall; err|nil
 function m.run1(eg,the,    ok,flag,msg)
   seed(the.seed)
   ok, flag, msg = pcall(eg)
   if not ok      then return "ERR "..tostring(flag) end
   if flag==false then return tostring(msg) end end
 
+-- run every eg; print failures + summary
 function m.runAll(eg,the,    ks,fails,err)
   ks,fails={},{}
   m.o2("the", the); m.o2("date", os.date()); print()
@@ -276,11 +323,13 @@ function m.runAll(eg,the,    ks,fails,err)
 
 local SHORTS = {t="train", T="test"}
 
+-- mirror train->test unless -T explicitly set
 local function syncTest(key,tSet)
   if key=="test"  then return true end
   if key=="train" and not tSet then the.test = the.train end
   return tSet end
 
+-- parse argv: --flag val sets the; --name runs eg
 function m.main(eg,b4,name,help,    a,n,txt,key,err,tSet)
   a,n,tSet = _G.arg, 1, false
   while n <= #a do txt = a[n]
@@ -305,6 +354,7 @@ function m.main(eg,b4,name,help,    a,n,txt,key,err,tSet)
   for k in pairs(_G) do
     if not b4[k] then print("rogue?",k) end end end
 
+-- seed the from help options; dispatch if main
 function m.boot(eg,b4,name,help)
   for k,v in m.section(help,"options"):gmatch"%-%-(%w+)=(%S+)" do
     the[k]=m.thing(v) end

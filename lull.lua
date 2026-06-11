@@ -36,25 +36,33 @@ local l = require"lib"
 local the = l.the
 
 local Cut = {}
+-- cut op: equality
 local function eq(a,b) return a==b end
+-- cut op: less-or-equal
 local function le(a,b) return a<=b end
+-- build one Cut on col c: op(row[c.at], val)
 local function cut(c,op,val,yes,no)
   return l.new(Cut, {at=c.at, op=op, val=val, yes=yes, no=no,
                      mid=c:mid(), txt=c.txt}) end
 
 -- ## Sym
 local Sym = {}
+-- ctor: symbol counts in has{}
 function Sym.new(s,at)
   return l.new(Sym, {at=at or 0, txt=s or "", n=0, has={}}) end
 
+-- bump count for v, weight w; skip "?" and nil
 function Sym.add(i,v,    w)
   if v=="?" or v==nil then return end
   w = w or 1
   i.n, i.has[v] = i.n + w, w + (i.has[v] or 0) end
 
+-- mid of Sym = mode
 function Sym.mid(i) return l.mode(i.has) end
+-- spread of Sym = entropy
 function Sym.spread(i) return l.ent(i.has) end
 
+-- one ==cut per value seen in rows (one-vs-rest)
 function Sym.cuts(i,rows,    seen,cuts,x)
   seen,cuts = {},{}
   for _,r in ipairs(rows) do
@@ -64,25 +72,32 @@ function Sym.cuts(i,rows,    seen,cuts,x)
 
 -- ## Num
 local Num = {}
+-- ctor: welford state; goal 0 if name ends "-"
 function Num.new(s,at)
   return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
                      goal=(s or ""):find"-$" and 0 or 1}) end
 
+-- welford update; skip "?" and nil
 function Num.add(i,v,w)
   if v=="?" or v==nil then return v end
   i.n,i.mu,i.m2 = l.welford(v, i.n, i.mu, i.m2, w)
   return v end
 
+-- mid of Num = mean
 function Num.mid(i) return i.mu end
+-- spread of Num = stdev
 function Num.spread(i) return l.sd(i.n, i.m2) end
+-- mu +- k spreads (legal range for mutants)
 function Num.lohi(i,k)
   return i.mu - k*i:spread(), i.mu + k*i:spread() end
 
+-- sigmoid-normalize v to 0..1; "?" passes through
 function Num.norm(i,v)
   if v=="?" then return v end
   v = (v - i.mu) / (i:spread() + 1E-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
 
+-- bins-1 percentile-spaced <=cuts, deduped
 function Num.cuts(i,rows,    vs,n,cuts,v,prev)
   vs = {}
   for _,r in ipairs(rows) do
@@ -96,6 +111,7 @@ function Num.cuts(i,rows,    vs,n,cuts,v,prev)
   return cuts end
 
 -- ## adds
+-- fold list or iterator into summary it (or Num)
 function m.adds(src,it,fn)
   it = it or Num.new()
   if   type(src)=="function"
@@ -106,6 +122,7 @@ function m.adds(src,it,fn)
 
 -- ## Cols
 local Cols = {}
+-- header names -> {all,x,y,klass} typed columns
 function Cols.new(names,    i,col)
   i = l.new(Cols, {names=names, all={}, x={}, y={},
                    klass=nil, mids=nil})
@@ -117,28 +134,34 @@ function Cols.new(names,    i,col)
       if s:find"!$" then i.klass = col end end end
   return i end
 
+-- update every column with row; wipe mid cache
 function Cols.add(i,row)
   i.mids = nil
   for _,c in ipairs(i.all) do c:add(row[c.at]) end
   return row end
 
+-- centroid = mid of each column (cached)
 function Cols.mid(i)
   i.mids = i.mids or l.map(i.all,function(c) return c:mid() end)
   return i.mids end
 
 -- ## Data
 local Data = {}
+-- rows + cols from iterator or list-of-lists
 function Data.new(src)
   return m.adds(src, l.new(Data, {cols=nil, rows={}})) end
 
+-- first row builds cols; later rows stored+added
 function Data.add(i,row)
   if not i.cols then i.cols = Cols.new(row)
   else i.cols:add(row); l.push(i.rows, row) end
   return row end
 
+-- empty Data, same header; rows optional seed
 function Data.clone(i,rows)
   return m.adds(rows or {}, Data.new{i.cols.names}) end
 
+-- dist views x,y,win with p baked in; win 0..100
 function Data.dxdy(i,p,    y,lo,mid,sd,prep)
   p = p or the.p
   y = function(r) return m.disty(i.cols,r,p) end
@@ -161,6 +184,7 @@ function Data.dxdy(i,p,    y,lo,mid,sd,prep)
       return max(-100, floor(100*(1-(x-lo)/rng))) end } end
 
 -- ## dist
+-- Minkowski dist over x cols; pessimistic "?"
 function m.distx(cols,r1,r2,  p,    d,n,v1,v2)
   d,n,p = 0,0,p or the.p
   for _,c in ipairs(cols.x) do
@@ -176,12 +200,14 @@ function m.distx(cols,r1,r2,  p,    d,n,v1,v2)
       d = d + (v1==v2 and 0 or 1)^p end end
   return (d/n)^(1/p) end
 
+-- distance to ideal over y goals (0=best)
 function m.disty(cols,row,  p,    d,n)
   d,n,p = 0,0,p or the.p
   for _,c in ipairs(cols.y) do
     n,d = n+1, d + abs(c:norm(row[c.at]) - c.goal)^p end
   return (d/n)^(1/p) end
 
+-- Zitzler continuous domination: a betters b?
 function m.better(data,row1,row2,    s1,s2,n,w,a,b)
   s1, s2, n = 0, 0, #data.cols.y
   for _,col in pairs(data.cols.y) do
@@ -191,11 +217,13 @@ function m.better(data,row1,row2,    s1,s2,n,w,a,b)
     s2   = s2 - exp(w * (b - a) / n) end
   return s1/n < s2/n end
 
+-- rows sorted by distx to query; self parked last
 function m.near(cols,query,rows,  p)
   return l.keysort(rows, function(r)
     return r==query and 2 or m.distx(cols,query,r,p) end) end
 
 -- ## bayes
+-- P(v|col): Sym m-estimate, Num gaussian pdf
 function m.like(col,v,prior,    sd,z)
   if not col.mu then
     return ((col.has[v] or 0) + the.k*prior)
@@ -203,6 +231,7 @@ function m.like(col,v,prior,    sd,z)
   sd = col:spread() + 1E-32; z = 2 * sd * sd
   return exp(-(v-col.mu)^2 / z) / sqrt(pi * z) end
 
+-- log-sum likelihood of row given class data
 function m.likes(data,row,nRows,nKlasses,  prior,out,v)
   prior = (#data.rows + the.m) / (nRows + the.m * nKlasses)
   out = log(prior)
@@ -214,6 +243,7 @@ function m.likes(data,row,nRows,nKlasses,  prior,out,v)
   return out end
 
 -- ## pick / mutate
+-- sample new value: Sym by freq, Num gauss+-3sd
 function m.pick(col,v,    tmp,lo,hi,new)
   if not col.mu then return l.pickDict(col.has) end
   tmp = (v and v ~= "?") and v or col.mu
@@ -221,6 +251,7 @@ function m.pick(col,v,    tmp,lo,hi,new)
   new = tmp + col:spread() * l.irwinHall()
   return max(lo, min(hi, new)) end
 
+-- copy row; mutate n random x cols via pick
 function m.picks(data,row,n,    out,xs,col)
   out, xs = l.copy(row), {}
   for _,col in ipairs(data.cols.x) do xs[1+#xs] = col end
@@ -229,6 +260,8 @@ function m.picks(data,row,n,    out,xs,col)
     col = xs[j]; out[col.at] = m.pick(col, out[col.at]) end
   return out end
 
+-- DE blend a+F*(b-c) per dim, prob CR; wraps
+-- to mu+-4sd; Syms flip to b with prob F; "?" keeps a
 function m.extrapolate(cols,a,b,c,F,CR,
                        out,va,vb,vc,v,lo,hi,span,keep)
   F, CR = F or the.F, CR or the.cr
@@ -249,6 +282,8 @@ function m.extrapolate(cols,a,b,c,F,CR,
   return out end
 
 -- ## Cut
+-- split rows on cut; "?" imputed via cut.mid;
+-- also returns y-summaries of both sides
 function Cut.apply(i,rows,y,Sumr,    ls,rs,lsum,rsum,x)
   Sumr = Sumr or Sym.new
   ls,rs,lsum,rsum = {},{},Sumr(),Sumr()
@@ -259,12 +294,14 @@ function Cut.apply(i,rows,y,Sumr,    ls,rs,lsum,rsum,x)
     else rs[1+#rs]=r; rsum:add(y(r)) end end
   return ls,rs,lsum,rsum end
 
+-- size-weighted y-spread after applying cut
 function Cut.score(i,rows,y,Sumr,    ls,rs,lsum,rsum)
   ls,rs,lsum,rsum = i:apply(rows,y,Sumr)
   if #ls==0 or #rs==0 then return huge end
   return (lsum.n*lsum:spread() + rsum.n*rsum:spread())
        / (lsum.n + rsum.n) end
 
+-- min-score cut across all x cols, all cuts
 function m.bestCut(cols,rows,y,Sumr,    best,score,s)
   best,score = nil, huge
   for _,c in ipairs(cols.x) do
@@ -274,6 +311,7 @@ function m.bestCut(cols,rows,y,Sumr,    best,score,s)
   return best end
 
 -- ## Tree (build)
+-- generic greedy bi-tree; pick(rows)->y,Sumr|nil
 function m.bitree(cols,rows,leaf,pick,    y,Sumr,cut,ls,rs)
   y,Sumr = pick(rows)
   if y then
@@ -287,12 +325,14 @@ function m.bitree(cols,rows,leaf,pick,    y,Sumr,cut,ls,rs)
         return cut end end end
   return {rows=rows, leaf=true} end
 
+-- supervised bi-tree on y (default disty)
 function Data.tree(i,y,Sumr,leaf,  p)
   leaf, Sumr = leaf or the.leaf, Sumr or Num.new
   y = y or i:dxdy(p).y
   return m.bitree(i.cols, i.rows, leaf, function(rs)
     if #rs>=leaf then return y,Sumr end end) end
 
+-- 2 far rows via fastmap: rand->far->far(far)
 function m.poles(d,rows,    far,a,b)
   far = function(piv) return l.keysort(rows, function(r)
           return d.x(piv,r) end)[1 + floor(0.9 * #rows)] end
@@ -300,6 +340,8 @@ function m.poles(d,rows,    far,a,b)
   b = far(a)
   return a, b end
 
+-- fastmap bi-tree: split on pole projection;
+-- y cols never consulted; rows cap-sampled first
 function Data.ftree(i,leaf,p,cap,    d)
   cap, leaf, p = cap or the.cap, leaf or the.leaf, p or the.p
   d = i:dxdy(p)
@@ -311,6 +353,7 @@ function Data.ftree(i,leaf,p,cap,    d)
       return y, Num.new end) end
 
 -- ## Tree (use)
+-- walk tree to leaf for row; "?" imputed
 function m.relevant(node,row,    x)
   while not node.leaf do
     x = row[node.at]
@@ -319,6 +362,7 @@ function m.relevant(node,row,    x)
            and node.left or node.right end
   return node.rows end
 
+-- fold fn over leaves into a Num (default: size)
 function m.leafStats(node,fn,ls)
   fn = fn or function(n) return #n.rows end
   ls = ls or Num.new()
@@ -327,12 +371,14 @@ function m.leafStats(node,fn,ls)
        m.leafStats(node.right,fn,ls) end
   return ls end
 
+-- y header list: klass txt | y txts + "disty"
 function m.ylabel(cols,    out)
   if cols.klass then return {cols.klass.txt} end
   out = l.map(cols.y, function(c) return c.txt end)
   out[1+#out] = "disty"
   return out end
 
+-- y stats list: klass mode | y means + disty mu
 function m.ystats(cols,rows,    midOf,out)
   midOf = function(K,get)
     return l.o(m.adds(rows, K(), get):mid()) end
@@ -345,11 +391,13 @@ function m.ystats(cols,rows,    midOf,out)
                       function(r) return m.disty(cols,r) end)
   return out end
 
+-- mean disty of rows (0 if classify task)
 function m.mu_disty(cols,rows,  p)
   if cols.klass then return 0 end
   return m.adds(rows, Num.new(),
     function(r) return m.disty(cols,r,p) end):mid() end
 
+-- recurse tree into out.rows; best/worst marked
 local function showRows(node,cols,depth,op,out,
                         row,a,b,kids,mark)
   mark = (node==out.best and "+")
@@ -367,6 +415,7 @@ local function showRows(node,cols,depth,op,out,
       showRows(k[1], cols, depth+1,
         node.txt.." "..k[2].." "..l.o(node.val), out) end end end
 
+-- print tree as aligned if/else table
 function m.show(node,cols,    out,hdr,scan)
   out  = {rows={}, just={"<",">"}}
   scan = function(n,    d)
@@ -388,6 +437,7 @@ function m.show(node,cols,    out,hdr,scan)
 -- ## eg
 local eg = {}
 
+-- synthetic Data: nx X cols + class!/numeric y
 local function mock64(rows,nx,ylabel,    n,gen)
   rows, nx, ylabel = rows or 64, nx or 2, ylabel or "class!"
   gen = function(    t,s)
@@ -405,10 +455,12 @@ local function mock64(rows,nx,ylabel,    n,gen)
       return t end end
   return Data.new(gen) end
 
+-- iter csv rows after header
 function m.body(file,    iter)
   iter = l.csv(file); iter()
   return iter end
 
+-- train CSV if readable, else mock64
 local function egData(    f)
   f = io.open(l.path(the.train))
   if not f then return mock64() end

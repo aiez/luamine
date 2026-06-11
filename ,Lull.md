@@ -2,8 +2,8 @@
 <a href="https://timm.fyi"><img align="right" alt="Author" src="https://img.shields.io/badge/Author-timm-dc143c?logo=readme&logoColor=white"></a><img align="right" alt="Language" src="https://img.shields.io/badge/Language-Lua-000080?logo=lua&logoColor=white"><img align="right" alt="License" src="https://img.shields.io/badge/License-MIT-32cd32?logo=open-source-initiative&logoColor=white"><img align="right" alt="Purpose" src="https://img.shields.io/badge/Purpose-AI·Applications·Teaching-7b68ee?logo=githubcopilot&logoColor=white">
 
 ### [http://tiny.cc/lull](http://tiny.cc/lull)
-LULL = Lots of Useful Learners (in Lua). Three small files, ~1400
-lines, no dependencies beyond Lua 5.x: generic helpers, AI
+LULL = Lots of Useful Learners (in Lua). Three small files, each a few hundred
+lines long, no dependencies beyond Lua 5.x: generic helpers, AI
 primitives (Num, Sym, distance, trees, Bayes), and apps (clustering,
 classification, active learning, GA/DE/SA/LS optimizers, synthetic
 data, anomaly detection).
@@ -21,7 +21,7 @@ lua lapps.lua --all
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
 - [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls, sample, anomaly)
-- [tut.md](#file-tut-md) — ten-lecture REPL tutorial (249 worked prompts, glossary, Lua appendix)
+- [tut.md](#file-tut-md) — ten-lecture REPL tutorial (307 worked prompts, glossary, Lua appendix)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, lull_acq targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
 

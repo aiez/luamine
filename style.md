@@ -36,7 +36,7 @@ Shared scalar vocab (`n s v at lo/hi mu/sd`, plurals=lists) in
 
 ## Function signatures
 - One-line `--` comment above (no blank between)
-- Locals declared in arg list after 4-space GAP
+- Optional args marked by 2-space gap; locals after 4-space GAP
 - Return type via `--> ...`
 
 **Short**:

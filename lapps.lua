@@ -48,12 +48,14 @@ local sqrt,exp      = math.sqrt, math.exp
 local Num, Data     = lull.Num, lull.Data
 
 -- ## helpers
+-- Data from CSV if file exists, else nil
 local function loadCsv(file,    f)
   f = io.open(l.path(file))
   if not f then return nil end
   f:close()
   return Data.new(l.csv(file)) end
 
+-- synthetic regression Data: n rows, nx X, 1 Y-
 local function mock(n,nx,    k,gen)
   k = 0
   gen = function(    t)
@@ -66,10 +68,12 @@ local function mock(n,nx,    k,gen)
       t[nx+1]=rand(); return t end end
   return Data.new(gen) end
 
+-- the.train CSV if present, else mock
 local function pickData(nRow,nx)
   return loadCsv(the.train) or mock(nRow or 200, nx or 6) end
 
 -- ## cluster
+-- k clusters around centroids; errs per iter
 function m.kmeans(data,k,iter,cents,    out,errs,err)
   k,iter = k or the.k_cluster, iter or the.iter
   cents  = cents or l.anys(data.rows, k)
@@ -91,6 +95,7 @@ function m.kmeans(data,k,iter,cents,    out,errs,err)
         cents[1+#cents] = kid.cols:mid() end end end
   return out, errs end
 
+-- kmeans++ seeding: d^2-weighted far centroids
 function m.kpp(data,k,few,    rows,out,t,ws,d,mn)
   rows = data.rows
   k, few = k or the.k_cluster, few or the.few
@@ -107,6 +112,7 @@ function m.kpp(data,k,few,    rows,out,t,ws,d,mn)
   return out end
 
 -- ## classify
+-- incremental NB: predict, score, then train
 function m.classify(data,wait,    h,cf,nKl,want,best,bs,s)
   wait = wait or the.wait
   h, cf, nKl = {}, l.Confuse.new(), 0
@@ -123,18 +129,22 @@ function m.classify(data,wait,    h,cf,nKl,want,best,bs,s)
   return cf end
 
 -- ## acquire
+-- acquisition score: like(best) - like(rest)
 function m.acquireBayes(best,rest,row,    n)
   n = #best.rows + #rest.rows
   return lull.likes(best,row,n,2) - lull.likes(rest,row,n,2) end
 
+-- acquisition score: dist to rest mid - best mid
 function m.acquireCentroid(data,best,rest,row)
   return lull.distx(data.cols,row,rest.cols:mid(),the.p)
        - lull.distx(data.cols,row,best.cols:mid(),the.p) end
 
+-- rows sorted ascending by disty (best first)
 local function byDisty(data,rs)
   return l.keysort(rs,
     function(r) return lull.disty(data.cols,r,the.p) end) end
 
+-- label first start rows; split best/rest by sqrt
 local function warmStart(data,rows,start,    lab,sorted,cap)
   lab    = data:clone(l.slice(rows, 1, start))
   sorted = byDisty(lab, lab.rows)
@@ -144,11 +154,14 @@ local function warmStart(data,rows,start,    lab,sorted,cap)
          data:clone(l.slice(sorted, cap+1)),
          l.slice(rows, start+1) end
 
+-- evict best's worst row when |best|>sqrt(|lab|)
 local function capBest(best,rest,lab)
   if #best.rows > floor(sqrt(#lab.rows)) then
     best.rows = byDisty(lab, best.rows)
     rest:add(table.remove(best.rows)) end end
 
+-- active learning: label top-scored unlabeled,
+-- recap best, repeat to budget; returns labeled Data
 function m.acquire(data,score,budget,start,
                    rows,lab,best,rest,unlab,top)
   score  = score  or m.acquireBayes
@@ -166,12 +179,14 @@ function m.acquire(data,score,budget,start,
   return lab end
 
 -- ## sample / anomaly
+-- collect leaf nodes of a tree
 local function leaves(node,out)
   out = out or {}
   if node.leaf then out[1+#out] = node
   else leaves(node.left, out); leaves(node.right, out) end
   return out end
 
+-- N synthetic rows: DE-blend 3 rows per ftree leaf
 function m.sample(data,N,    tree,leafs,out,leaf,rs)
   N      = N or 100
   tree   = data:ftree()
@@ -185,6 +200,8 @@ function m.sample(data,N,    tree,leafs,out,leaf,rs)
         data.cols.x, rs[1], rs[2], rs[3], the.F) end end
   return out end
 
+-- closure row->CDF of 1-NN-in-leaf dist;
+-- calibrated on train rows; tails = anomalies
 function m.anomalyDetector(data,    tree,dn,d1)
   tree = data:ftree()
   dn   = Num.new()
@@ -196,6 +213,8 @@ function m.anomalyDetector(data,    tree,dn,d1)
   return function(row) return dn:norm(d1(row)) end end
 
 -- ## bob
+-- pipeline: split, acquire, tree, check top few;
+-- returns best test row + dxdy view
 function m.bob(data,score,
                d,rows,h,trH,teH,lab,tree,sorted,best)
   score = score or m.acquireBayes
@@ -213,15 +232,18 @@ function m.bob(data,score,
   return best, d end
 
 -- ## oracles + Pareto predicates
+-- score row by disty of nearest labeled row
 local function defaultOracle(data,    ref)
   ref = data.rows
   return function(r)
     return lull.disty(data.cols,
       lull.near(data.cols, r, ref, the.p)[1], the.p) end end
 
+-- predicate: direct Zitzler compare (ignores ref)
 function m.betters(data)
   return function(a,b,_) return lull.better(data,a,b) end end
 
+-- predicate: snap a,b to nearest in ref, compare
 function m.knn(data)
   return function(a,b,ref)
     return lull.better(data,
@@ -229,6 +251,8 @@ function m.knn(data)
       lull.near(data.cols,b,ref,the.p)[1]) end end
 
 -- ## ga
+-- GA stepper: mutate, tournament select, crossover;
+-- one call = one generation; nil when gens done
 function m.ga(data, better,
               mutate,selects,good,crossOver,pop,ref,gen)
   better= better or m.betters(data)
@@ -265,6 +289,8 @@ function m.ga(data, better,
       return gen, pop, ref end end end
 
 -- ## track / race / report
+-- drive stepper; snap kids to nearest real row;
+-- log each new global best as {who,eval,gen,disty,nbr}
 function m.track(name, step, cols, rows,
                  bob,bd,lob,h,mark,nbr,d)
   bob, bd, lob, h, mark = nil, huge, {}, 0, 0
@@ -281,6 +307,7 @@ function m.track(name, step, cols, rows,
   l.say("\n")
   return bob, lob end
 
+-- run optimizers; merge logs to global-best timeline
 function m.race(data, opts,    all, lob, bd)
   all = {}
   for _,o in ipairs(opts) do
@@ -292,6 +319,7 @@ function m.race(data, opts,    all, lob, bd)
     if e.disty < bd then bd = e.disty; lob[1+#lob] = e end end
   return lob end
 
+-- print race table: who/eval/gen/disty + y goals
 function m.report(data, lob,    ys,rows,row,dists,mu)
   ys   = data.cols.y
   rows = {{"who","eval","gen","disty"}}
@@ -310,6 +338,7 @@ function m.report(data, lob,    ys,rows,row,dists,mu)
   return dists end
 
 -- ## de
+-- DE/rand/1 stepper: kid replaces parent if better
 function m.de(data,oracle,    y,pop,es,gen)
   y   = oracle or defaultOracle(data)
   pop = l.slice(l.shuffle(l.copy(data.rows)), 1, the.np)
@@ -327,6 +356,8 @@ function m.de(data,oracle,    y,pop,es,gen)
     return gen, kids end end
 
 -- ## (1+1) search
+-- (1+1) stepper: mutate s, accept(e,d,h,b),
+-- restart on stagnation; nil after budget evals
 function m.oneplus1(data,mutate,accept,oracle,budget,restart,
                     s,e,h,imp,bd)
   budget  = budget  or the.budget1
@@ -348,6 +379,7 @@ function m.oneplus1(data,mutate,accept,oracle,budget,restart,
       if h >= budget then break end end
     return "", kids end end
 
+-- simulated annealing via oneplus1 (metropolis)
 function m.sa(data,oracle,budget,restart,    n)
   n = max(1, floor(the.mut * #data.cols.x))
   return m.oneplus1(data,
@@ -357,6 +389,7 @@ function m.sa(data,oracle,budget,restart,    n)
           or rand() < exp((e-d) / (1 - h/b + 1E-32)) end,
     oracle, budget, restart) end
 
+-- greedy local search via oneplus1 + restarts
 function m.ls(data,oracle,budget,restart,    p,tries)
   p, tries = 0.5, 20
   return m.oneplus1(data,
@@ -371,6 +404,7 @@ function m.ls(data,oracle,budget,restart,    p,tries)
     oracle, budget, restart or 100) end
 
 -- ## egs
+-- race opts, print table, assert improvement
 local function runRace(data, opts,    d)
   d = m.report(data, m.race(data, opts))
   return l.chk({"some rows",#d > 0,true},
