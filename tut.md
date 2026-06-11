@@ -54,9 +54,9 @@ at a numbered prompt.
 
 | # | lecture | REPL | ideas |
 |---|---------|------|-------|
-| 1 | [Getting started](#l1) | 1-22 | BETS, SIMP, CONF, CSV, LIL, SEED |
+| 1 | [Getting started](#l1) | 1-22 | BETS, SIMP, CONF, SSOT, CSV, LIL, FAIL, SEED, ROGUE |
 | 2 | [Lists + incremental stats](#l2) | 23-45 | WEL, ENT, CLT, PDF/CDF |
-| 3 | [Summaries: Num, Sym, Data](#l3) | 46-70 | NUM/SYM, POLY, NOIR |
+| 3 | [Summaries: Num, Sym, Data](#l3) | 46-70 | NUM/SYM, POLY, NOIR, COC |
 | 4 | [Distance is all you need](#l4) | 71-95 | DIST, D2H, KNN, ZIT |
 | 5 | [Naive Bayes + k-means](#l5) | 96-123 | NB, MEST, ACC, KM, XVAL |
 | 6 | [Cuts, trees, interpretability, causality](#l6) | 124-146 | CUT, TREE, XPLN, INTERP, LADDER |
@@ -64,9 +64,9 @@ at a numbered prompt.
 | 8 | [Mutation + (1+1) search](#l8) | 172-197 | MUT, SURR, SA, LS, MH |
 | 9 | [Populations, racing, SBSE](#l9) | 198-220 | GA, DE, RACE, GP, PARETO, SBSE, APR |
 | 10 | [Active learning + honest stats](#l10) | 221-261 | ACQ, BOB, EFF, KS, SAMP, TIER, BO, THOM |
-|   | [Revision guide](#quiz) | gates 4-233 | 100 exam questions: recall + bug-hunt |
-|   | [Answers](#answers) | | worked answers to all 100 |
-|   | [Glossary](#glossary) | | all 51 acronyms |
+|   | [Revision guide](#quiz) | gates 4-233 | 104 exam questions: recall + bug-hunt |
+|   | [Answers](#answers) | | worked answers to all 104 |
+|   | [Glossary](#glossary) | | all 55 acronyms |
 |   | [Lua 101](#appendix) | 1000-1045 | just enough Lua, hands on |
 |   | [References](#refs) | | every citation, with links |
 
@@ -197,6 +197,8 @@ that loading lull and lapps added their options (`bins`, `np`,
 > from the help text, overridable from the command line
 > (`lua lapps.lua --seed 42 ...`). No scattered constants, no
 > separate config file to rot. See `l.boot` in lib.lua.
+> The help text is the single source of truth (SSOT);
+> everything else derives from it.
 
 The same trick generalizes. The column-name protocol coming
 at `[15]` is another little language: one header line is a
@@ -212,6 +214,16 @@ three times means extract.
 > regex, a Makefile rule) parsed by small mechanisms. The
 > spec separates from the machinery; behavior changes by
 > editing a string. Bentley 1986.
+
+Both patterns serve one architecture rule, worth its own
+name:
+
+> **SSOT — single source of truth.** Each fact lives in
+> exactly one authoritative artifact; everything else
+> derives mechanically. Here: defaults derive from help
+> text ([CONF](#glossary)); next block, schema derives from
+> the header. Two sources WILL drift; one cannot.
+> Hunt & Thomas 1999.
 
 **Check:** from the shell, what does
 `lua lib.lua --the` print, and why?
@@ -270,6 +282,19 @@ learners work incrementally.
 > Suffix `+`/`-` = goal to maximize/minimize; `!` = class;
 > `X` = ignore; cells with `?` are missing. `Lbs-` means
 > "numeric, minimize". No separate schema file, ever.
+> Another little language ([LIL](#glossary)), and another
+> [SSOT](#glossary): the header alone decides roles.
+
+One more habit hides in `[14]`: `l.csv` ASSERTS on a bad
+path, crashing immediately with the filename in the error.
+The alternative — return nil, let the crash happen later,
+far away — is how "0 anomalies found" gets reported on data
+that never loaded.
+
+> **FAIL — fail fast, loudly.** Detect broken assumptions
+> at the boundary and stop with a named cause (bad path,
+> unknown flag). Errors caught late are errors diagnosed
+> expensively; silence is worst of all. Shore 2004.
 
 **Check:** in the header at `[15]`, which columns are goals?
 Which are ignored?
@@ -300,6 +325,19 @@ your first question is now: what was the seed?
 
 **Check:** why does `lua lull.lua --all` reseed before every
 test, rather than once at startup?
+
+One final discipline runs at every exit. In Lua, any
+variable not declared `local` silently becomes global —
+shared state leaking across files. So lull snapshots the
+globals at startup (`b4`) and, after main, prints `rogue?`
+for anything new. Hygiene, enforced by the runtime, every
+run.
+
+> **ROGUE — enforced hygiene.** Don't just adopt a
+> cleanliness rule (no global leaks); make the program
+> AUDIT the rule on every run and name violators. A
+> convention checked by machinery survives; one checked by
+> code review decays. See `b4` and `m.main` in lib.lua.
 
 ## 1.6 Preview: the whole movie
 
@@ -698,6 +736,16 @@ ones split into `x` (inputs) and `y` (goals).
 
 `goal` records direction: 1 = maximize (`Mpg+`), 0 = minimize
 (`Lbs-`). `statusX` was built but joined neither x nor y.
+Notice what is ABSENT: no registration calls, no mapping
+file, no per-column setup. Naming did everything.
+
+> **COC — convention over configuration.** Encode the
+> common decisions in naming conventions and defaults;
+> demand explicit configuration only for the unusual.
+> lull needs zero schema declarations for any of MOOT's
+> 124 tables. The cost — conventions must be learned — is
+> paid once; configuration is paid per table. Rails
+> doctrine (Hansson).
 
 **Check:** which summary type did column `name` get, and from
 which character in the protocol?
@@ -2747,7 +2795,7 @@ runs into an honest leaderboard ([TIER](#glossary)).
 <a name="glossary"></a>
 # Glossary
 
-51 ideas, each introduced by exactly one vignette at its
+55 ideas, each introduced by exactly one vignette at its
 first use. SE principles trace to the course review notes
 (tiny.cc: guru26spr review/one.md); AI principles cite a
 primary source.
@@ -2762,6 +2810,7 @@ primary source.
 | BO | Bayesian optimization | uncertainty-aware surrogate + acquisition fn picks each eval | [L10.5](#l10) | Jones 1998 |
 | BOB | budgeted optimization | label a little, model, let the model pick the next labels | [L10.2](#l10) | Jones 1998 |
 | CLT | central limit theorem | sums of small effects go gaussian; why (mu,sd) sketches work | [L2.5](#l2) | Feller 1968 |
+| COC | convention over configuration | names and defaults decide the common case; config only for exceptions | [L3.4](#l3) | Hansson |
 | CONF | one config struct | all knobs in one table parsed from the help text | [L1.2](#l1) | guru26spr |
 | CSV | self-describing header | column names carry type + goal + ignore markers | [L1.4](#l1) | guru26spr |
 | CUT | discretization | replace ranges with a few crisp, populated tests | [L6.1](#l6) | Fayyad-Irani 1993 |
@@ -2770,6 +2819,7 @@ primary source.
 | DIST | mixed-type distance | Minkowski + Hamming + pessimistic missing values | [L4.2](#l4) | Aha 1991 |
 | EFF | effect size first | demand differences be large, then unlikely | [L10.3](#l10) | Arcuri-Briand 2011 |
 | ENT | entropy as spread | symbolic "variance": 0 pure, max uniform | [L2.4](#l2) | Shannon 1948 |
+| FAIL | fail fast, loudly | crash at the boundary with a named cause; silence is the worst failure | [L1.4](#l1) | Shore 2004 |
 | FMAP | fastmap projections | two far poles give a cheap 1-D embedding; recurse | [L7.1](#l7) | Faloutsos-Lin 1995 |
 | GA | genetic algorithm | population + tournaments + crossover + mutation | [L9.1](#l9) | Holland 1975 |
 | GP | genetic programming | evolve program trees; fitness = behavior | [L9.5](#l9) | Koza 1992 |
@@ -2791,11 +2841,13 @@ primary source.
 | PDF/CDF | density vs cumulation | pdf = how common is x; cdf = fraction at or below x | [L2.5](#l2) | Feller 1968 |
 | POLY | polymorphic add | one add/mid/spread protocol for every summary type | [L3.3](#l3) | guru26spr |
 | RACE | evals-to-quality | merge optimizers onto one best-so-far timeline | [L9.4](#l9) | guru26spr |
+| ROGUE | enforced hygiene | machine-audit your own conventions every run (the rogue? check) | [L1.5](#l1) | guru26spr |
 | SA | simulated annealing | accept bad moves early, almost never late | [L8.4](#l8) | Kirkpatrick 1983 |
 | SAMP | everything is a sample | sample size sets what tests can see; source sets generality | [L10.3](#l10) | Cohen 1990 |
 | SBSE | search-based SE | SE decisions reformulated as fitness + search | [L9.6](#l9) | Harman-Jones 2001 |
 | SEED | seeded randomness | stochastic results must be rerunnable; record seeds | [L1.5](#l1) | guru26spr |
 | SIMP | simplicity first | benchmark the dumbest viable thing before believing fancier | [L1.0](#l1) | Holte 1993 |
+| SSOT | single source of truth | one authoritative artifact per fact; all else derives | [L1.2](#l1) | Hunt-Thomas 1999 |
 | SURR | surrogate evaluation | score invented rows via nearest labeled neighbor | [L8.3](#l8) | Jones 1998 |
 | SYNTH | data synthesis | recombine within local structure, not per-column | [L7.3](#l7) | guru26spr |
 | THOM | Thompson sampling | sample each option's posterior; act on the sample | [L10.5](#l10) | Thompson 1933 |
@@ -3065,1784 +3117,1703 @@ then Lauer's two-page card.
 ---
 
 <a name="quiz"></a>
-# Revision Guide: 100 Exam Questions
+# Revision Guide: 104 Exam Questions
 
 Each question is numbered by its REPL gate: once you have
 grokked prompt `[N]`, you can answer every question numbered
-up to N. Each has two parts, deliberately at the two ends of
-Bloom's hierarchy. Part **a** is definitional — attempt it
-from MEMORY first, then check the [glossary](#glossary);
-recall practice beats re-reading. Part **b** shows a tiny
-snippet of the real codebase with ONE planted error: name
-the error, its consequence, and the fix — describe the fix
-in English; never write Lua. [Answers](#answers) follow; a
-further 20 questions (gates 236-1045) are held back for the
-exam itself.
+up to N. Part **a** is definitional — attempt it from MEMORY
+first, then check the [glossary](#glossary); recall practice
+beats re-reading. Part **b** shows a small piece of code or
+a described protocol containing ONE conceptual mistake — a
+course principle violated, not a typo. Say what the mistake
+is, what it costs, and how to fix it — fix described in
+English; never write Lua. [Answers](#answers) follow; 20
+further questions (gates 236-1045) are held back for the
+exam.
 
-**Q4** — a. What two things does `require"lib"` do the first
-time, and what does it do the second time?
-b.
-```lua
-function m.boot(eg,b4,name,help)
-  for k,v in m.section(help,"options"):gmatch"%-%-(%w+)=(%S+)" do
-    the[k]=m.thing(v) end
-  if (arg[0] or ""):find(name.."%.lua$") then
-    m.main(eg,b4,name,help) end end
-```
+**Q4** — a. The course opens by disputing "nobody needs to
+read code anymore". What is the counter-claim?
+b. A student studies lull by reading an AI-generated
+summary of the three files, never starting a REPL. They can
+recite every vignette. What's the mistake, the cost, the
+fix?
 
-**Q5** — a. Where do the defaults in `l.the` come from, and
-what is that pattern called ([CONF](#glossary))?
-b.
+**Q5** — Every lull file opens with a help string listing
+flags like `--seed=1`.
+a. [CONF](#glossary): where do defaults live, and
+what can therefore never drift apart?
+b. A project documents its settings one way and defines
+them another:
 ```lua
-function m.o2(s,x) print(s.." =", m.o(x)) end
+-- config.lua:  the = {seed=1, bins=2, p=2, ...}
+-- help.txt:    "--seed=1  RNG seed ..."
 ```
+Two files, maintained separately, currently in sync. What's
+the mistake, what will it cost, what's the fix?
 
-**Q7** — a. Why does one shared `the` table serve all three
-source files?
-b.
-```lua
-function m.thing(s)
-  return s=="true" or (tonumber(s) or s) end
-```
+**Q6** — lull derives its defaults from help text and (next
+lecture) its schema from column headers.
+a. Define [SSOT](#glossary). How do CONF and CSV both
+instantiate it?
+b. A project documents column meanings on a wiki, maps
+roles in a YAML file, and ships headers naming neither.
+After a year the three disagree. Mistake, consequence,
+fix?
 
-**Q9** — a. State the [CSV](#glossary) header protocol rules
-for `Lbs-`, `HpX`, and `origin`.
-b.
-```lua
-function m.trim(s) return s:match"^%s*(.*)%s*$" end
-```
+**Q7** — lib, lull, and lapps all read their knobs from
+the same `l.the`.
+a. Why share ONE settings table across files?
+b. A teammate adds a fourth file that keeps its own private
+copy of the settings, initialized at load time from `l.the`.
+Users then run `--p 4` on the command line.
+What is the mistake, its consequence, and the fix?
 
-**Q11** — a. What does `l.thing"42"` return, and why does
-its TYPE matter downstream?
-b.
-```lua
-function m.path(s,    home)
-  home = os.getenv"HOME" or "~"
-  s = s:gsub("%$MOOT",
-             os.getenv"MOOT" or home.."/gits/moot")
-  return (s:gsub("~",home)) end
-```
+**Q9** — a. The [CSV](#glossary) header is called a "little
+language" ([LIL](#glossary)). What does one header line
+replace?
+b. A dataset arrives where goals are documented in a
+separate schema.pdf, and the header is just `c1,c2,...,c9`.
+The team imports it as-is and starts mining.
+What is the mistake, its consequence, and the fix?
 
-**Q13** — a. `l.o{b=2,a=1}` prints `{a=1, b=2}`. Why does it
-sort the keys ([SEED](#glossary) is involved)?
-b.
-```lua
-function m.csv(filename,    f)
-  filename = m.path(filename)
-  f = io.open(filename)
-  return function(    s,u)
-    s = f:read()
-    if s then
-      u={}; for x in s:gmatch"[^,]+" do
-              u[1+#u] = m.thing(m.trim(x)) end
-      return u
-    else f:close() end end end
-```
+**Q11** — a. Why must `"42"` become the NUMBER 42 on the
+way in from a CSV?
+b. A loader keeps all cells as strings "to stay simple";
+the team then wonders why every column became a Sym and
+distance results look strange.
+What is the mistake, its consequence, and the fix?
 
-**Q15** — a. `l.csv` is an iterator, not a loader. What does
-that buy on an 86,000-row file?
-b.
-```lua
-    if line:match"^%s*%-" then print("  "..line) end
--- from m.flags: prints option lines of a help section
-```
-(Suppose the pattern were `"%-"` instead. Same three
-questions.)
+**Q13** — `l.o` always prints dictionaries with their keys
+sorted, though Lua itself imposes no order.
+a. Which course value does that ordering serve?
+b. A test suite asserts on output containing an unsorted
+dict dump. Tests pass all week, then fail on a colleague's
+machine with no code change.
+What is the mistake, its consequence, and the fix?
 
-**Q18** — a. Why is row count at `[18]` 399 when the table
-has 398 cars?
-b.
-```lua
-function m.run1(eg,the,    ok,flag,msg)
-  ok, flag, msg = pcall(eg)
-  if not ok      then return "ERR "..tostring(flag) end
-  if flag==false then return tostring(msg) end end
-```
+**Q15** — a. `l.csv` yields one row at a time. What does
+that buy on data bigger than memory?
+b. A pipeline reads all 86,000 rows of SS-X into a list,
+then maps, then filters, then summarizes — and dies on the
+intern's 8GB laptop. "We need a bigger machine."
+What is the mistake, its consequence, and the fix?
 
-**Q22** — a. Define [SEED](#glossary)ed randomness; why must
-stochastic course results be rerunnable?
-b.
-```lua
-elseif txt:sub(1,2)=="--" then
-  key = txt:sub(3)
-  the[key] = m.thing(a[n+1] or "")
-  tSet = syncTest(key,tSet); n=n+2
--- from m.main: parse "--flag value"
-```
+**Q17** — `l.csv` asserts, with the filename, the moment a
+path fails to open ([FAIL](#glossary)).
+a. What is "fail fast", and why is a loud early crash
+cheaper than a quiet late one?
+b. A loader returns nil on missing files "to be robust";
+downstream, an anomaly job runs happily and reports "0
+anomalies" on data that never loaded. Mistake, consequence,
+fix?
 
-**Q24** — a. What does `l.copy` copy, and what does it NOT
-copy (depth, keys)?
-b.
-```lua
-function m.sort(t,fn) table.sort(t,fn) end
-```
+**Q18** — Every lull table starts with a row of column
+names like `Clndrs,Volume,...,Mpg+`.
+a. Row one is not data. What is it?
+b. A summary report says SS-A has 1,513 configurations. The
+file has 1,513 lines.
+What is the mistake, its consequence, and the fix?
 
-**Q26** — a. Why `l.sort(l.copy(t))` rather than `l.sort(t)`
-in `[24]`?
-b.
-```lua
-function m.push(t,x) t[1+#t]=x; return t end
-```
+**Q21** — At every exit, lull compares the global namespace
+against a startup snapshot and prints `rogue?` for leaks
+([ROGUE](#glossary)).
+a. What rule is being audited, and why does Lua make the
+audit necessary?
+b. A team adopts a "no global state" rule, enforced by code
+review only. Two years later a leaked temporary couples two
+features and the heisenbug takes a week. Mistake,
+consequence, fix?
 
-**Q27** — a. `l.map(t, fn)`: what is fn, and what Lua
-feature makes passing it possible?
-b.
-```lua
-function m.map(t,fn,    u)
-  u={}; for _,v in pairs(t) do u[1+#u]=fn(v) end; return u end
-```
+**Q22** — a. [SEED](#glossary): what must be true of any
+stochastic result you publish?
+b. "Our optimizer found a config 12% better than the
+default" — reported from a run where nobody recorded the
+seed, on a script that seeds from the clock.
+What is the mistake, its consequence, and the fix?
 
-**Q29** — a. Describe decorate-sort-undecorate. Why does
-keysort call fn only n times?
-b.
-```lua
-function m.keysort(t,fn,cmp,    d)
-  d = function(x) return {fn(x),x} end
-  return m.map(m.sort(m.map(t,d),(cmp or m.lt)(2)),m.nth(2)) end
-```
+**Q24** — a. lull copies rows before sorting or mutating.
+What general hazard does that avoid?
+b. To rank cars, a function sorts `d.rows` in place by
+disty. Later, a streaming classifier processes "the data in
+arrival order" — and behaves strangely ([XVAL](#glossary)
+is relevant).
+What is the mistake, its consequence, and the fix?
 
-**Q31** — a. `l.slice(t,1,-2)` — what does the negative
-index mean?
-b.
-```lua
-function m.slice(t,lo,hi,    u,n)
-  n  = #t
-  lo = lo or 1; if lo < 0 then lo = n + 1 + lo end
-  hi = hi or n; if hi < 0 then hi = n + 1 + hi end
-  u={}; for i=lo,hi do u[1+#u]=t[i] end
-  return u end
-```
+**Q26** — a. keysort sorts by a DERIVED key. Why is that
+the course's favorite verb (name two later uses)?
+b. "To find the best car we don't need sorting machinery:
+loop over rows, keep the row with the smallest disty so
+far, done." True — so what's the actual argument for
+keysort here? (The "error" to find: a real cost the loop
+answer ignores when the key is expensive or reused.)
 
-**Q33** — a. Why reseed at `[32]` immediately before the
-shuffle?
-b.
-```lua
-function m.shuffle(t,    j)
-  for i=#t,2,-1 do j=rand(#t); t[i],t[j] = t[j],t[i] end
-  return t end
-```
+**Q27** — a. Functions-as-values: name two places lull
+passes behavior as an argument.
+b. A library clone offers `sortByDisty(d)`,
+`sortByWeight(d)`, `sortByMpg(d)`, `sortByAge(d)`... and a
+backlog asking for six more.
+What is the mistake, its consequence, and the fix?
 
-**Q35** — a. State Welford's update informally: what three
-numbers summarize a stream ([WEL](#glossary))?
-b.
-```lua
-function m.welford(v,n,mu,m2,w,    d)
-  w = w or 1
-  n=n+w; mu=mu+w*(v-mu)/n; d=v-mu
-  return n,mu, m2+w*d*(v-mu) end
-```
+**Q29** — keysort "decorates" each item with its computed
+key once, then sorts the decorated pairs.
+a. keysort computes each key once. When does that
+matter enormously in this course?
+b. An optimizer ranks 10,000 candidates by calling the
+true benchmark INSIDE the sort comparator. The team
+budgets for 10,000 evaluations.
+What is the mistake, its consequence, and the fix?
 
-**Q37** — a. Why is constant-space mean/sd the load-bearing
-property for this whole course?
-b.
-```lua
-function m.sd(n,m2) return (m2/(n-1))^0.5 end
-```
+**Q31** — a. Slices and samples recur everywhere
+([SAMP](#glossary) foreshadowed). Why are most lull
+operations defined on a SUBSET of rows?
+b. "To be rigorous, every operation in our clone — cuts,
+poles, calibration — scans all rows, every time. No
+sampling, no caps."
+What is the mistake, its consequence, and the fix?
 
-**Q39** — a. [ENT](#glossary): entropy of `{a=4}`? Of four
-equally common symbols? Units?
-b.
-```lua
-function m.ent(t,    e,N)
-  e,N=0,0
-  for _,n in pairs(t) do N=N+n end
-  for _,n in pairs(t) do e=e - n/N * log(n/N) end
-  return e end
-```
+**Q33** — a. Why reseed immediately before a shuffle you
+intend to publish?
+b. A notebook shuffles, gets an exciting split, and the
+author pastes the result into the paper. Reviewer asks for
+the split again.
+What is the mistake, its consequence, and the fix?
 
-**Q43** — a. `l.bisect(sorted, x)` returns what, and what
-must be true of its input?
-b.
-```lua
-function m.bisect(t,x,strict,    lo,hi,mid,go)
-  lo,hi = 1,#t
-  while lo<hi do mid=(lo+hi)//2
-    go = strict and t[mid]<x or (not strict) and t[mid]<=x
-    if go then lo=mid+1 else hi=mid-1 end end
-  return lo-1 end
-```
+**Q35** — Welford's method summarizes a numeric stream
+without ever storing it.
+a. [WEL](#glossary): what three numbers replace
+storing the whole stream?
+b. A metrics service stores every latency ever observed so
+it can recompute the mean each minute. Memory grows without
+bound; the fix proposed is "sample the history".
+What is the mistake, its consequence, and the fix?
+
+**Q37** — a. Constant-space, per-row model update is THE
+enabling property of this course. Name two lectures that
+collapse without it.
+b. A team's "incremental" learner retrains from scratch on
+all past data after every arriving row, and they schedule
+bigger nightly hardware to cope.
+What is the mistake, its consequence, and the fix?
+
+**Q39** — For symbolic columns, variance is meaningless,
+so lull substitutes an information-theory measure.
+a. [ENT](#glossary): what plays the role of
+"variance" for symbols, and what do 0 bits mean?
+b. A dashboard reports the "standard deviation of the
+status column" (values: pass/fail/flaky) by first mapping
+pass=1, fail=2, flaky=3.
+What is the mistake, its consequence, and the fix?
+
+**Q43** — Lecture 10's tests (Cliff's delta, KS) are built
+on ranks: counts of items at or below a value in a sorted
+list (`l.bisect`).
+a. Why prefer ranks over raw values
+on messy SE data?
+b. A study compares two methods' runtimes with a t-test;
+the data has a handful of million-millisecond outliers from
+CI hiccups. The t-test says "no difference".
+What is the mistake, its consequence, and the fix?
 
 **Q45** — a. [PDF/CDF](#glossary): which answers "how
-common is x?" and which "what fraction lies below x?"
-b.
-```lua
-function m.mode(t,    out,N)
-  N=0; for k,n in pairs(t) do if n>N then out,N=k,n end end
-  return out end
-```
-(Hint: when could this return nil incorrectly — and is the
-planted risk real for lull's `has` tables?)
+common is x?" and which "what fraction sits at or below
+x?"
+b. A report needs "the fraction of cars under 2,500 lbs"
+and the analyst reads the HEIGHT of the weight histogram
+at 2,500.
+What is the mistake, its consequence, and the fix?
 
-**Q47** — a. A Num answers add/mid/spread with which three
-statistics?
-b.
-```lua
-function Num.add(i,v,w)
-  i.n,i.mu,i.m2 = l.welford(v, i.n, i.mu, i.m2, w)
-  return v end
-```
+**Q47** — a. A learner needs summaries, not your data.
+What three questions can every lull summary answer?
+b. A privacy review halts a project: "the model ships with
+all training rows inside it." The model is a Num per
+column.
+What is the mistake, its consequence, and the fix?
 
-**Q49** — a. Why do Sym and Num share the same three verbs
-([POLY](#glossary))?
-b.
-```lua
-function Sym.add(i,v,    w)
-  if v=="?" or v==nil then return end
-  w = w or 1
-  i.n, i.has[v] = i.n + 1, w + (i.has[v] or 0) end
-```
+**Q49** — a. [POLY](#glossary): what shared protocol lets
+one `adds` loop serve Num, Sym, and whole tables?
+b. A clone implements `addNum`, `addSym`, `addData`, each
+with its own loop, each fixed separately when the "?"
+rule changed — and one of the three was missed.
 
-**Q50** — a. What is `sym.has` after adding
-red,red,blue,red — and which field is the mode?
-b.
-```lua
-function Sym.spread(i) return l.ent(i.n) end
-```
+**Q50** — Every summary answers mid() (central tendency)
+and spread() (confusion around it).
+a. What do mid and spread mean for a Sym,
+and for a Num?
+b. "The most common origin is 1, so the typical car is
+American" — claimed from a table where origin's entropy is
+near its maximum.
+What is the mistake, its consequence, and the fix?
 
-**Q53** — a. `m.adds(src, it, fn)`: what are the roles of
-its three arguments?
-b.
-```lua
-function m.adds(src,it,fn)
-  it = it or Num.new()
-  if   type(src)=="function"
-  then for x in src do it:add(fn and fn(x) or x) end
-  else for _,x in ipairs(src or {}) do
-         it:add(x) end end
-  return it end
-```
+**Q53** — a. `adds` folds a list OR an iterator into any
+summary. Why does accepting iterators matter?
+b. A team's summarizer API requires a fully materialized
+array, so their CSV reader loads files whole before any
+statistics start.
+What is the mistake, its consequence, and the fix?
 
-**Q55** — a. Which column does `Mpg+` land in (x or y), and
-what does its `goal` field hold?
-b.
-```lua
-for at,s in ipairs(names) do
-  col = (s:match"^[A-Z]" and Num or Sym).new(s,at)
-  l.push(i.all, col)
-  if not s:find"X" then
-    l.push(s:find"[-+!]$" and i.y or i.x, col)
-    if s:find"!$" then i.klass = col end end end
--- from Cols.new
-```
+**Q55** — Column roles — input, goal, ignored — are not
+set anywhere in lull's code.
+a. Who decides which columns are inputs and
+which are goals — and at what moment?
+b. Halfway through a project, an analyst hand-edits the
+loader so column 7 "counts as a goal for this one
+experiment", leaving the header unchanged.
+What is the mistake, its consequence, and the fix?
 
-**Q57** — a. Why does `Cols.add` set `i.mids = nil` before
-updating columns?
-b.
-```lua
-function Cols.mid(i)
-  return l.map(i.all,function(c) return c:mid() end) end
-```
-(The real code caches. Same three questions about the
-uncached version — is it wrong, or just worse, and when?)
+**Q57** — lull tables maintain a running summary per
+column as rows arrive.
+a. A table's centroid costs O(columns) here. Why
+— what is it read from?
+b. A clone computes cluster centers by re-scanning every
+member row each time a center is requested, inside
+k-means' inner loop.
+What is the mistake, its consequence, and the fix?
 
-**Q60** — a. What happens to the FIRST row a Data ever
-sees, and why is it never in `d.rows`?
-b.
-```lua
-function Data.add(i,row)
-  if not i.cols then i.cols = Cols.new(row) end
-  i.cols:add(row); l.push(i.rows, row)
-  return row end
-```
+**Q59** — `Cols.new` builds the right summary for every
+column of any MOOT table from the header alone
+([COC](#glossary)).
+a. State "convention over configuration". What is the
+convention here, and what configuration does it eliminate?
+b. A rival framework requires a 200-line mapping file
+declaring each column's type and role per dataset; teams
+copy-paste old mappings, and one stale entry mislabels a
+goal column for a quarter. Mistake, consequence, fix?
 
-**Q63** — a. `d:clone()` copies what and shares what?
-b.
-```lua
-function Data.clone(i,rows)
-  return m.adds(rows or {}, Data.new(i.cols.names)) end
-```
+**Q60** — a. Schema versus data: what does Data do with
+the first row it sees, and why never store it as a row?
+b. A bug report: "row 1 of every cluster is a weird car
+whose weight is the string 'Lbs-'."
+What is the mistake, its consequence, and the fix?
 
-**Q66** — a. The centroid at `[67]` is computed how, from
-what, at what cost?
-b.
-```lua
-function Num.new(s,at)
-  return l.new(Num, {at=at or 0, txt=s or "", n=0, mu=0, m2=0,
-                     goal=(s or ""):find"-" and 0 or 1}) end
-```
+**Q63** — `d:clone()` returns an empty table with d's
+header; `d:clone(rows)` seeds it.
+a. clone transfers structure without content.
+Name two lectures that lean on that.
+b. To build per-class tables, a student constructs each
+from scratch by re-parsing the CSV once per class — 19
+times for soybean.
+What is the mistake, its consequence, and the fix?
 
-**Q68** — a. [NOIR](#glossary): which scale is `origin`,
-which is `Lbs-`, and which statistics does each license?
-b.
-```lua
-function Sym.cuts(i,rows,    seen,cuts,x)
-  seen,cuts = {},{}
-  for _,r in ipairs(rows) do
-    x = r[i.at]; seen[x]=true end
-  for v in pairs(seen) do l.push(cuts, cut(i,eq,v,"==","~=")) end
-  return cuts end
-```
+**Q66** — auto93's goals are `Lbs-`, `Acc+`, `Mpg+`.
+a. How does a goal column know which DIRECTION is good?
+b. After a data refresh, `Lbs-` was renamed `Lbs` by a
+helpful engineer ("the dash looked like a typo"). All
+optimization results silently change meaning.
+What is the mistake, its consequence, and the fix?
 
-**Q70** — a. Why can lull treat ordinal data as numeric and
-mostly get away with it?
-b.
-```lua
-function Num.norm(i,v)
-  v = (v - i.mu) / (i:spread() + 1E-32)
-  return 1 / (1 + exp(-1.7 * max(-3, min(3, v)))) end
-```
-**Q72** — a. Why normalize before mixing columns in one
-distance ([DIST](#glossary))?
-b.
-```lua
-mpg = d.cols.all[8]
-mpg:norm(24)
--- suppose norm used (v-lo)/(hi-lo) over the column's
--- min..max instead of the sigmoid. Same three questions,
--- for a column containing one 1E6 outlier.
-```
+**Q68** — a. [NOIR](#glossary): name the four scales and
+one statistic that is legal on ratio but nonsense on
+nominal.
+b. A report computes the mean of zip codes and the
+standard deviation of bug-priority labels {low, med,
+high}, mapped to 1,2,3.
+What is the mistake, its consequence, and the fix?
 
-**Q74** — a. norm answers what question, in
-[PDF/CDF](#glossary) terms?
-b.
+**Q70** — a. lull collapses NOIR's four scales to two
+types. What is gained, and what is knowingly lost?
+b. A reviewer objects: "Model year is ordinal; treating it
+as interval is invalid; the paper must be rejected."
+What's the proportionate answer?
+**Q72** — a. Why normalize columns before mixing them in
+one distance ([DIST](#glossary))?
+b. A clustering tool measures car similarity with raw
+units (weights ~ thousands of lbs; mpg ~ tens):
 ```lua
-v1, v2 = c:norm(v1), c:norm(v2)
-if v1=="?" then v1 = v2 > 0.5 and 1 or 0 end
-if v2=="?" then v2 = v1 > 0.5 and 0 or 1 end
-d = d + abs(v1-v2)^p
--- from m.distx, numeric branch
+d = abs(r1.lbs - r2.lbs) + abs(r1.mpg - r2.mpg)
 ```
-(One of the two imputation lines is wrong. Which?)
+What's the mistake, its consequence, the fix?
 
-**Q75** — a. Which columns does `m.distx` use — x, y, or
-all — and why?
-b.
-```lua
-function m.distx(cols,r1,r2,  p,    d,n,v1,v2)
-  d,n,p = 0,0,p or the.p
-  for _,c in ipairs(cols.x) do
-    n = n+1
-    v1, v2 = r1[c.at], r2[c.at]
-    if v1=="?" and v2=="?" then d=d+0
-    elseif c.mu then ...
-```
+**Q74** — a. lull's missing-value rule is deliberately
+pessimistic. State the rule and the philosophy.
+b. A clone imputes every "?" with the column mean before
+clustering, then reports unusually tight, confident
+clusters on a dataset that is 40% missing.
 
-**Q78** — a. Define [D2H](#glossary). What row has disty 0?
-b.
+**Q75** — lull's header splits columns into x (inputs) and
+y (goals), and distx walks only one of those lists.
+a. Which columns may a distance-for-clustering
+use, and which must it never touch?
+b. A team wants "all the information" in its similarity
+measure, so its Cols puts every column — goals included —
+into cols.x:
 ```lua
-function m.disty(cols,row,  p,    d,n)
-  d,n,p = 0,0,p or the.p
-  for _,c in ipairs(cols.x) do
-    n,d = n+1, d + abs(c:norm(row[c.at]) - c.goal)^p end
-  return (d/n)^(1/p) end
+sim = function(r1,r2) return m.distx(d.cols, r1, r2) end
 ```
+What's the mistake, its consequence, the fix?
 
-**Q80** — a. At `[84]`, nobody labeled the best car. What
-did the work instead?
-b.
-```lua
-best = l.keysort(l.copy(d.rows), dy, l.gt)[1]
--- intent: the BEST car (lowest disty)
-```
+**Q78** — a. [D2H](#glossary): how do many goals become
+one number, and what does 0 mean?
+b. A team optimizes "0.7*mpg - 0.3*weight" because "those
+weights felt right", then argues for a week about 0.6 vs
+0.7. What does D2H do instead, and what does the team's
+approach cost?
 
-**Q83** — a. Raising `the.p` toward infinity turns disty
-into which function, caring about what?
-b.
-```lua
-return (d/n)^p
--- last line of m.disty
-```
+**Q80** — At `[84]`, one keysort by disty surfaced
+auto93's best car.
+a. The best car was found with zero
+human labels. What did the labeling?
+b. A manager budgets three analyst-weeks to hand-rank 398
+cars "since we have multiple goals and ranking needs
+judgment".
+What is the mistake, its consequence, and the fix?
 
-**Q86** — a. [KNN](#glossary): where is the "training step",
-and what is the model?
-b.
-```lua
-function m.near(cols,query,rows,  p)
-  return l.keysort(rows, function(r)
-    return m.distx(cols,query,r,p) end) end
-```
+**Q83** — disty is a Minkowski distance: per-goal gaps are
+raised to the power `the.p`, then averaged and rooted.
+a. What happens to disty as p
+grows, and which famous function is the limit?
+b. A safety-critical tuning task averages away one
+catastrophic goal violation because the other five goals
+look great. Which p was implicitly chosen, and which p was
+needed?
 
-**Q88** — a. Why does `m.near` park the query itself at the
-far end of its result?
-b.
-```lua
-return r==query and 0 or m.distx(cols,query,r,p)
--- the keysort key inside m.near
-```
+**Q86** — a. [KNN](#glossary): where is the training step?
+b. An architect rejects nearest-neighbor methods because
+"we have no GPU budget for training" — and approves a
+weekly batch retrain of a neural model instead.
+What is the mistake, its consequence, and the fix?
 
-**Q90** — a. What does the `win` view report, and what do
-100 and 0 mean?
-b.
-```lua
-win = function(r,    x,rng)
-  prep()
-  x = y(r)
-  rng = mid - lo
-  return max(-100, floor(100*(1-(x-lo)/rng))) end
--- from Data.dxdy (two guards removed; name one and answer
--- the three questions for it)
-```
+**Q88** — a. Why must "my nearest neighbor" never be
+"myself"?
+b. An anomaly score is computed as each row's distance to
+its nearest neighbor in the full table, including itself.
+Every score comes back 0; the team concludes the data has
+no anomalies.
+What is the mistake, its consequence, and the fix?
 
-**Q93** — a. [ZIT](#glossary) versus [D2H](#glossary): name
-one practical difference.
-b.
-```lua
-function m.better(data,row1,row2,    s1,s2,n,w,a,b)
-  s1, s2, n = 0, 0, #data.cols.y
-  for _,col in pairs(data.cols.y) do
-    a, b = col:norm(row1[col.at]), col:norm(row2[col.at])
-    w    = col.goal==1 and 1 or -1
-    s1   = s1 - exp(w * (a - b) / n)
-    s2   = s2 - exp(w * (b - a) / n) end
-  return s1/n > s2/n end
-```
+**Q90** — `dxdy().win(row)` rescales raw disty onto a
+0..100 scale before anyone reports it.
+a. win anchors results against two
+reference points. Which two?
+b. "Our search reached disty 0.41" — reported with no
+baseline row, on a table whose random rows average 0.43.
+What is the mistake, its consequence, and the fix?
 
-**Q95** — a. Can `better(a,b)` and `better(b,a)` both be
-false? Why (one word: ties)?
-b.
-```lua
-v = d:dxdy()
-v.x(r1, r2)
--- suppose dxdy re-read the.p inside each call instead of
--- baking it at creation. A caller changes the.p mid-run.
--- Same three questions.
-```
+**Q93** — a. [ZIT](#glossary) versus [D2H](#glossary): a
+duel versus a score. When does each shine?
+b. A leaderboard needs to sort 86,000 configs by quality;
+an engineer implements it as all-pairs Zitzler duels and
+files a ticket for more compute.
+What is the mistake, its consequence, and the fix?
 
-**Q97** — a. `m.like(col, v, prior)`: pdf or cdf? Heights
-or fractions ([PDF/CDF](#glossary))?
-b.
-```lua
-function m.like(col,v,prior,    sd,z)
-  if not col.mu then
-    return (col.has[v] or 0) / (col.n + the.k) end
-  ...
-```
+**Q95** — `d:dxdy()` returns distance closures with the
+Minkowski exponent fixed inside them at creation.
+a. Why bake `p` into the closures at
+creation time?
+b. Mid-experiment, a script flips `the.p` from 2 to 4 "for
+the second half"; distances from the two halves are then
+compared in one table.
+What is the mistake, its consequence, and the fix?
 
-**Q99** — a. [MEST](#glossary): what disaster does
-m-estimate smoothing prevent?
-b.
-```lua
-sd = col:spread(); z = 2 * sd * sd
-return exp(-(v-col.mu)^2 / z) / sqrt(pi * z)
--- numeric branch of m.like, on a column where every
--- training value was identical
-```
+**Q97** — a. `like` reads pdf HEIGHTS; `norm` reads CDF
+positions. Which question does each answer?
+b. To score "how typical is this car's weight", an analyst
+uses norm and reports 0.93 as "93% likely". What did 0.93
+actually say?
 
-**Q101** — a. NB multiplies many small numbers. What goes
-wrong, and what is the standard cure?
-b.
-```lua
-out = prior
-for _,c in ipairs(data.cols.x) do
-  v = row[c.at]
-  if v ~= "?" and v ~= nil then
-    v = m.like(c,v,prior)
-    if v > 0 then out = out * v end end end
-return out
--- m.likes rewritten by a helpful intern
-```
+**Q99** — a. The zero problem ([MEST](#glossary)): one
+unseen value does what to a naive product of evidence?
+b. A spam filter trained on 10,000 emails marks a message
+"definitely not spam" because it contains one word never
+seen in spam before — overriding fifty spammy signals.
+What is the mistake, its consequence, and the fix?
 
-**Q103** — a. Why does `m.likes` skip cells holding `"?"`?
-b.
-```lua
-prior = (#data.rows + the.m) / (nRows + the.m * nKlasses)
-out = log(prior)
-for _,c in ipairs(data.cols.all) do
-  ...
--- m.likes, iterating cols.all
-```
+**Q101** — a. Why log-sum instead of multiplying
+likelihoods ([NB](#glossary))?
+b. A 35-column classifier works on toy data but returns
+"all classes score 0.0" on soybean. The team adds more
+training data to fix it.
+What is the mistake, its consequence, and the fix?
 
-**Q105** — a. "Ranking, not probabilities": why is that
-enough for classification?
-b.
+**Q103** — a. Evidence for classification comes from x
+columns only. What is the general sin being avoided?
+b. A diabetes classifier gathers its evidence by looping
+over ALL columns — and cols.all includes `class!`:
 ```lua
-for i,row in ipairs(data.rows) do
-  want = row[data.cols.klass.at]
-  if not h[want] then h[want] = data:clone(); nKl = nKl+1 end
-  h[want]:add(row)
-  if i >= wait and nKl > 0 then
-    ... cf:add(want, best) end end
--- m.classify, reordered
+for _,c in ipairs(data.cols.all) do   -- all columns
+  v = row[c.at]; ...evidence...
 ```
+Reported accuracy: 100%. Mistake, consequence, fix?
 
-**Q107** — a. [XVAL](#glossary): name the three threats the
-ritual counters.
-b.
-```lua
--- a colleague evaluates a learner by training on all 768
--- diabetes rows, then testing on the same 768 rows,
--- reporting 94% accuracy. Same three questions (the
--- "snippet" is the protocol).
-```
+**Q105** — a. "Ranking, not probabilities": why does NB
+classify correctly even when its numbers are badly
+calibrated?
+b. A teammate rejects NB after plotting its scores: "these
+likelihoods don't sum to one, the model is broken."
+What is the mistake, its consequence, and the fix?
 
-**Q110** — a. [ACC](#glossary): define pd and pf. Why does
-accuracy mislead at 1% prevalence?
-b.
-```lua
-acc = 100*(tp+tn)/(n+1e-32)
-pd  = 100*tp/(tp+fp+1e-32)
--- from Confuse.scores
-```
+**Q107** — a. [XVAL](#glossary): name the three threats
+the ritual counters.
+b. "We trained on all 768 rows, tested on the same 768,
+and report 94% accuracy."
+What is the mistake, its consequence, and the fix?
 
-**Q112** — a. k-means alternates which two steps
-([KM](#glossary))?
-b.
-```lua
-cents = {}
-for _,kid in ipairs(out) do
-  cents[1+#cents] = kid.cols:mid() end
--- kmeans, end of one iteration (guard removed)
-```
+**Q110** — a. [ACC](#glossary): why does accuracy mislead
+at 1% prevalence, and which two numbers should you demand?
+b. A defect predictor is praised for 99% accuracy on a
+codebase where 1% of files are buggy. Its pd is 0.
+What is the mistake, its consequence, and the fix?
 
-**Q114** — a. Why must the errs sequence at `[118]` be
-non-increasing?
-b.
-```lua
-out[l.argmin(cents, function(c)
-  return lull.distx(data.cols,c,r,the.p) end, l.gt)]:add(r)
--- kmeans assignment step
-```
+**Q112** — a. [KM](#glossary): the two alternating steps?
+b. A team runs k-means ONCE with k=20 on unscaled data,
+ships the clusters to product, and labels the work
+"customer segmentation, done".
+What is the mistake, its consequence, and the fix?
 
-**Q117** — a. kmeans++ weights candidate seeds by what, and
-why squared?
-b.
-```lua
-for _,c in ipairs(out) do
-  d = lull.distx(data.cols, t[j], c, the.p)
-  if d*d < mn then mn = d*d end end
-ws[j] = 1/mn
--- from m.kpp
-```
+**Q114** — Each k-means step — assign to nearest centroid,
+recenter on cluster mids — minimizes the same quantity.
+a. Why must the error sequence never increase?
+b. A monitoring chart shows cluster error rising on
+iteration 3 of 10. The engineer says "it's stochastic,
+noise happens" and ships.
+What is the mistake, its consequence, and the fix?
 
-**Q119** — a. Each cluster is a Data clone. What do you get
-"for free" from that ([POLY](#glossary))?
-b.
-```lua
-clusters, errs = a.kmeans(d, 5, 8)
--- run twice in one REPL session, no reseed between.
--- Results differ. Same three questions (error is in the
--- protocol, not the library).
-```
+**Q117** — a. kmeans++ picks seeds far apart. Why do
+random seeds waste clusters?
+b. An A/B test of "kmeans vs kmeans++" runs each ONCE on
+one seed and concludes plain kmeans is better
+([TIER](#glossary) foreshadowed).
+What is the mistake, its consequence, and the fix?
 
-**Q123** — a. State the test-then-train discipline in one
-sentence.
-b.
-```lua
-cf = a.classify(dd, #dd.rows)
--- intent: classify the diabetes table with default warm-up
-```
+**Q119** — a. Each cluster here is a full Data table. What
+do you get for free ([POLY](#glossary))?
+b. A clustering library returns only flat lists of row
+indices; computing per-cluster goal means becomes a
+two-week feature request.
+What is the mistake, its consequence, and the fix?
 
-**Q125** — a. A `Cut` is three things: name them
-([CUT](#glossary)).
-b.
+**Q123** — lull's classifier evaluates itself WHILE it
+learns, with no held-out split.
+a. State the test-then-train discipline and the
+free gift it gives evaluation.
+b. A streaming classifier processes each arriving row in
+this order:
 ```lua
-for j = 1, the.bins do
-  v = vs[max(1, floor(j * n / the.bins + 0.5))]
-  if v ~= prev then
-    l.push(cuts, cut(i,le,v,"<=",">")); prev = v end end
--- Num.cuts loop
+h[want]:add(row)        -- learn it
+... predict(row) ...    -- then predict it
+cf:add(want, predicted) -- then score it
 ```
+Mistake, consequence, fix?
 
-**Q127** — a. Why percentile-spaced cuts rather than
-equal-width?
-b.
-```lua
-for _,r in ipairs(rows) do x = r[i.at]
-  if i.op(x, i.val)
-  then ls[1+#ls]=r; lsum:add(y(r))
-  else rs[1+#rs]=r; rsum:add(y(r)) end end
--- Cut.apply ("?" handling gone)
-```
+**Q125** — a. [CUT](#glossary): what does discretization
+trade away, and for what three gains?
+b. A stakeholder-facing model splits on
+`Volume <= 113.74829` at six decimal places, four levels
+deep. Stakeholders stop attending the readouts.
+What is the mistake, its consequence, and the fix?
 
-**Q129** — a. Cut.score measures what, weighted how, and
-lower means what?
-b.
-```lua
-ls,rs,lsum,rsum = i:apply(rows,y,Sumr)
-return (lsum.n*lsum:spread() + rsum.n*rsum:spread())
-     / (lsum.n + rsum.n)
--- Cut.score (a guard is gone)
-```
+**Q127** — a. Why percentile-spaced cuts instead of
+equal-width bins?
+b. Salary data (median 60k, one billionaire) is binned
+into ten equal-width buckets; nine buckets are empty and
+one holds 9,999 people. The analyst adds more buckets.
+What is the mistake, its consequence, and the fix?
 
-**Q131** — a. bestCut is "greedy". What does that mean here
-and what does it risk?
-b.
-```lua
-for _,c in ipairs(cols.x) do
-  for _,cut in ipairs(c:cuts(rows)) do
-    s = cut:score(rows,y,Sumr)
-    if s>score then best,score = cut,s end end end
--- m.bestCut inner loops (score starts at huge)
-```
+**Q129** — bestCut auditions every candidate split and
+keeps the one with the lowest score.
+a. A cut is scored by what property of the two
+sides' y-summaries?
+b. A tree builder picks splits by which side gets MORE
+rows ("bigger leaves are more reliable"), ignoring the
+goals entirely.
+What is the mistake, its consequence, and the fix?
 
-**Q133** — a. What two conditions stop the tree recursion
-([TREE](#glossary))?
-b.
-```lua
-if cut then
-  ls,rs = cut:apply(rows,y,Sumr)
-  cut.rows  = rows
-  cut.left  = m.bitree(cols,ls,leaf,pick)
-  cut.right = m.bitree(cols,rs,leaf,pick)
-  return cut end
--- m.bitree (a size check is gone)
-```
+**Q131** — a. Greedy tree-building: what does it never
+reconsider, and what does that risk?
+b. "Our tree's first split is provably optimal; therefore
+the whole tree is optimal."
+What is the mistake, its consequence, and the fix?
 
-**Q135** — a. In `[140]`, what do the `+` and `-` marks
-flag, ranked by what?
-b.
-```lua
-root = data:tree(y, m.Num.new, the.leaf)
--- intent: a CLASSIFICATION tree on diabetes (klass!)
-```
+**Q133** — lull trees stop growing early, on purpose, by
+two rules.
+a. Name the stopping rules that keep a tree
+small — and why small is the point ([XPLN](#glossary)).
+b. A team disables the leaf-size floor "for accuracy",
+producing a 400-node tree, then asks for budget for an
+explainability tool to explain it.
+What is the mistake, its consequence, and the fix?
 
-**Q138** — a. [XPLN](#glossary): why does a 13-line tree
-sometimes beat a +2%-accurate black box?
-b.
-```lua
-while not node.leaf do
-  x = row[node.at]
-  node = node.op(x, node.val)
-         and node.left or node.right end
-return node.rows
--- m.relevant ("?" handling gone)
-```
+**Q135** — Tree-building here takes a pluggable summarizer
+that scores each split's goal purity.
+a. Regression trees and classification trees
+differ in exactly one pluggable choice here. Which?
+b. A klass! task is run through the default tree; the
+summarizer averages class labels as if numbers. The tree
+prints; nobody notices for a month.
+What is the mistake, its consequence, and the fix?
+
+**Q138** — a. [XPLN](#glossary): when does a worse-scoring
+model win?
+b. A 2%-more-accurate black box replaces the 13-line tree
+in a regulated loan workflow. First audit request arrives.
+What is the mistake, its consequence, and the fix?
 
 **Q140** — a. [INTERP](#glossary): interpretable vs
-explainable — the one-sentence difference?
-b.
-```lua
-ls = m.leafStats(root)
--- a student reports ls.mu as "the tree's accuracy".
--- Same three questions (error is conceptual).
-```
+explainable, one sentence each.
+b. A vendor sells "explainable AI": a saliency overlay
+generated by a second model atop the first. The bank's
+auditor asks how to verify the explanation is faithful.
+What is the mistake, its consequence, and the fix?
 
-**Q142** — a. Name two things the `[140]` tree CANNOT do.
-b.
-```lua
-function m.leafStats(node,fn,ls)
-  fn = fn or function(n) return #n.rows end
-  ls = ls or Num.new()
-  if node.leaf then ls:add(fn(node))
-  else m.leafStats(node.left,fn,ls) end
-  return ls end
-```
+**Q142** — a. Name two things the `[140]` tree honestly
+cannot do.
+b. The tree was trained on 1970s cars; product uses it to
+predict the disty of an electric SUV "since the tree is
+interpretable, it must generalize".
+What is the mistake, its consequence, and the fix?
 
-**Q144** — a. [LADDER](#glossary): name the three rungs;
-which one does the tree occupy?
-b.
-```lua
--- a manager reads "Clndrs <= 4 -> disty 0.35" in [140] and
--- orders engineering to remove cylinders from next year's
--- engines, expecting better cars. Same three questions.
-```
+**Q144** — a. [LADDER](#glossary): the three rungs; which
+rung does every model in this course occupy?
+b. A tree shows "Clndrs <= 4 -> good cars", so engineering
+mandates removing cylinders from existing engines,
+expecting the disty to follow.
+What is the mistake, its consequence, and the fix?
 
-**Q146** — a. Trees route rows to leaves. What does the
-leaf RETURN, and what might a user compute from it?
-b.
-```lua
-count = function(n) if n.leaf then return #n.rows end
-                    return count(n.left) + count(n.right) end
--- a student claims count(root) can exceed #data.rows for
--- d:tree(). True for tree? For ftree? Same three questions.
-```
-**Q148** — a. Exact farthest-pair costs O(n^2). What does
-[FMAP](#glossary) cost, and what is the trick?
-b.
-```lua
-far = function(piv) return l.keysort(rows, function(r)
-        return d.x(piv,r) end)[#rows] end
-a = far(rows[rand(#rows)])
-b = far(a)
--- m.poles
-```
+**Q146** — `m.relevant(tree, row)` walks a row to its leaf
+and hands back that leaf's ROWS, not a prediction.
+a. Why is that the more useful contract?
+that the more useful contract?
+b. A library's leaves return only a single precomputed
+mean, so the new requirement — "per-leaf uncertainty and
+exemplar rows" — needs a fork and a retrain.
+What is the mistake, its consequence, and the fix?
 
-**Q150** — a. ftree consults which columns? So what makes
-its leaves coherent anyway?
-b.
-```lua
-function(rs,    a,b,y)
-  if #rs < 2*leaf then return end
-  a,b = m.poles(d,rs)
-  y = function(r) return d.x(r,a) + d.x(r,b) end
-  return y, Num.new end
--- the pick function inside Data.ftree
-```
+**Q148** — a. [FMAP](#glossary): how do two probes replace
+an O(n^2) search for structure?
+b. To find "the two most different configs" a script
+computes all 3.7 billion pairwise distances on SS-X. The
+ticket asks for a Spark cluster.
+What is the mistake, its consequence, and the fix?
 
-**Q153** — a. The A7 bet ([BETS](#glossary)): big config
-spaces do what, so sparse probing works?
-b.
-```lua
-ft = d:ftree(80, nil, 2048)
--- on auto93 (398 rows). The show counts at every node sum
--- to far more than 398. Same three questions.
-```
+**Q150** — ftree recursively splits rows by which of two
+far "poles" they sit nearer, consulting x columns only.
+a. It never reads goals, yet its leaves had
+coherent disty. Which bet ([BETS](#glossary)) is that, and
+when does it fail?
+b. A team applies geometric data-light search to a table
+where every column is an independent random knob (no
+structure, all dimensions interact). It underperforms
+random search; they conclude the METHOD is broken.
+What is the mistake, its consequence, and the fix?
+
+**Q153** — ftree builds from a capped random sample of
+rows, not the whole table.
+a. Why is sampling acceptable when
+building trees on big data?
+b. "Sampling is unsound; we rebuilt ftree to scan all 86k
+rows at every node. It is now slower than the exhaustive
+method it was meant to replace."
+What is the mistake, its consequence, and the fix?
 
 **Q155** — a. [SYNTH](#glossary): why blend rows WITHIN a
-leaf rather than sample each column independently?
-b.
-```lua
-while #out < N do
-  leaf = leafs[rand(#leafs)]
-  rs = l.anys(leaf.rows, 3)
-  out[1+#out] = lull.extrapolate(
-    data.cols.x, rs[1], rs[2], rs[3], the.F) end
--- m.sample (a guard is gone)
-```
+leaf instead of sampling each column independently?
+b. A test-data generator draws each field from its own
+column distribution; QA gets 4,000-lb cars doing 40 mpg
+and files "unrealistic test data" bugs.
+What is the mistake, its consequence, and the fix?
 
-**Q158** — a. Synthetic rows carry the y values of which
-row, and why is that a lie?
-b.
-```lua
-out[1+#out] = lull.extrapolate(
-  data.cols.all, rs[1], rs[2], rs[3], the.F)
--- m.sample, but blending over cols.all
-```
+**Q158** — `m.sample` blends only the x cells of three
+leaf rows; the y cells come along unchanged from one
+parent.
+a. A synthetic row's y cells are inherited, not
+measured. Why is that a lie waiting to happen?
+b. A report computes "the mean mpg of our 500 generated
+cars" from the generated rows' own mpg cells and presents
+it as a finding.
+What is the mistake, its consequence, and the fix?
 
-**Q160** — a. [ANOM](#glossary): the anomaly score of a row
-is the CDF position of what quantity?
-b.
-```lua
-d1 = function(row,    leaf,nn)
-  leaf = lull.relevant(tree, row)
-  nn   = lull.near(data.cols, row, leaf, the.p)[2]
-  return nn and lull.distx(data.cols,row,nn,the.p) or huge end
--- inside m.anomalyDetector
-```
+**Q160** — The detector scores a row by its distance to
+its nearest neighbor inside its own ftree leaf.
+a. [ANOM](#glossary): an anomaly score is the
+CDF position of what, calibrated on what?
+b. An alerting system flags any row whose raw
+nearest-neighbor distance exceeds 0.3 — a constant chosen
+on one dataset — and is now deployed unchanged on ten
+others.
+What is the mistake, its consequence, and the fix?
 
-**Q162** — a. Why is `det(realrow)` ~0.35 rather than ~0.5
-on auto93 (`[166]`)?
-b.
-```lua
-for _,row in ipairs(data.rows) do dn:add(d1(row)) end
-return function(row) return d1(row) end
--- m.anomalyDetector's last two lines
-```
+**Q162** — In auto93's x-space, many cars share identical
+values (same cylinders, volume, year, origin).
+a. Why was a real row's anomaly score
+0.35 rather than 0.5 (`[166]`)?
+b. An engineer sees scores clustering near 0.35 and
+"recenters" them by subtracting 0.15, breaking what
+property of the output?
 
 **Q165** — a. [MFID](#glossary): state successive halving
 in two sentences.
-b.
-```lua
--- a tuning farm gives every one of 1,000 candidate configs
--- the full 1-hour benchmark before comparing any of them.
--- Same three questions (the error is the protocol).
-```
+b. A tuning farm gives all 1,000 candidate configs the
+full one-hour benchmark before comparing any. Bill: 1,000
+hours; insight available after minutes: most candidates
+were visibly bad.
+What is the mistake, its consequence, and the fix?
 
-**Q168** — a. What single idea links ftree's cap, acquire's
-budget, and Hyperband?
-b.
-```lua
-fake = l.copy(d.rows[1])
-for _,c in ipairs(d.cols.x) do fake[c.at] = 1E6 end
-det(fake)
--- intent: an obvious outlier scoring near 1.0. (Hint:
--- what happens at the Sym column?)
-```
+**Q168** — a. Mutation must respect column TYPE. What is
+legal for a Num that is meaningless for a Sym?
+b. A mutator "perturbs" the origin column (values 1,2,3 —
+country codes) by adding gaussian noise, producing origin
+2.37.
+What is the mistake, its consequence, and the fix?
 
-**Q170** — a. 5 of 50 synth rows landed in the anomaly tail
-(`[171]`). Is that failure? What would 45/50 mean?
-b.
-```lua
-bad = 0
-for _,r in ipairs(synth) do
-  c = det(r); if c > 0.9 then bad = bad + 1 end end
--- the tail counter from [170]
-```
+**Q170** — det() returns a calibrated CDF position;
+lull's gate alarms outside 0.1..0.9 — BOTH tails.
+a. What does each
+tail mean for a synthetic row?
+b. A quality gate for generated data alarms only on
+cdf > 0.9. A generator that collapses to emitting
+near-duplicates of one training row sails through.
+What is the mistake, its consequence, and the fix?
 
-**Q171** — a. Same machinery, two products: name the two
-applications lecture 7 built from ftree + distance.
-b.
-```lua
-det = a.anomalyDetector(d)
-det2 = a.anomalyDetector(d)
--- det(r) ~= det2(r) for the same r, no reseed between.
--- Same three questions.
-```
+**Q171** — Every detector calibrates against its own
+randomly built ftree.
+a. Scores are therefore model-relative. What
+discipline does that impose when comparing scores?
+b. Two teams compare anomaly scores computed from two
+independently built (unseeded) detectors and debate why
+row 17 is "anomalous for us but not for them".
+What is the mistake, its consequence, and the fix?
 
-**Q173** — a. [MUT](#glossary): how does pick step a Num,
-and what bounds the step?
-b.
-```lua
-function m.pick(col,v,    tmp,lo,hi,new)
-  if not col.mu then return l.pickDict(col.has) end
-  tmp = (v and v ~= "?") and v or col.mu
-  new = tmp + col:spread() * l.irwinHall()
-  return new end
-```
+**Q173** — a. [MUT](#glossary): what makes a mutation
+"distribution-aware", and why does it pay?
+b. A fuzzer mutates car weight uniformly in [0, 10^9].
+Nearly every candidate is garbage; the surrogate's scores
+out there are fiction ([ANOM](#glossary)). The team buys
+more compute.
+What is the mistake, its consequence, and the fix?
 
-**Q175** — a. Why does `picks` copy the row before
-mutating?
-b.
-```lua
-function m.picks(data,row,n,    out,xs,col)
-  out, xs = row, {}
-  for _,col in ipairs(data.cols.x) do xs[1+#xs] = col end
-  l.shuffle(xs)
-  for j = 1, min(n, #xs) do
-    col = xs[j]; out[col.at] = m.pick(col, out[col.at]) end
-  return out end
-```
+**Q175** — a. Why must mutation copy, never edit, the
+parent?
+b. After "mutating" the population in place, a GA's
+parents are gone; selection now compares children against
+children and diversity collapses. The team blames the
+crossover rate.
+What is the mistake, its consequence, and the fix?
 
-**Q178** — a. `a + F*(b-c)`: in words, what direction does
-DE's blend move, and why is that smart?
-b.
-```lua
-keep = cols[rand(#cols)]
-for _,col in ipairs(cols) do
-  if rand() < CR then
-    ...
--- m.extrapolate's loop (one comparison is gone from the
--- if; what was it?)
-```
+**Q178** — DE builds each kid as `a + F*(b-c)` from three
+current population members.
+a. The move is along b-c, the
+difference of two members. Why is that direction smart?
+b. A clone replaces b-c with a fixed step size of 0.1 "for
+simplicity". Early search crawls; late search overshoots.
+Which property was discarded?
 
-**Q180** — a. [SURR](#glossary): why can't we score a
-mutant row by its own y cells?
-b.
+**Q180** — a. [SURR](#glossary): why can a mutant row not
+be scored by its own y cells?
+b. A DE implementation scores each invented kid directly
+on the kid's own cells:
 ```lua
-oracle = function(r) return y(r) end
--- a surrogate oracle for synthetic rows, where
--- y = function(r) return m.disty(d.cols, r) end
+oracle = function(kid) return m.disty(d.cols, kid) end
 ```
+Mistake, consequence, fix?
 
-**Q182** — a. The kNN surrogate fails worst in which
-regions ([ANOM](#glossary) connection)?
-b.
-```lua
-near1 = function(r) return m.near(d.cols, r, d.rows) end
-oracle = function(r) return y(near1(r)) end
-```
+**Q182** — a. Where does a kNN surrogate fail worst, and
+which lecture-7 tool names those regions?
+b. An optimizer wanders far from all labeled data, the
+surrogate cheerfully scores the wilderness, and the "best
+config ever" fails in production. Post-mortem blames the
+optimizer's parameters.
+What is the mistake, its consequence, and the fix?
 
-**Q185** — a. [MH](#glossary): write the acceptance rule in
-words, including what cools.
-b.
-```lua
-function(e,d,h,b)
-  return d < e
-      or rand() < exp((d-e) / (1 - h/b + 1E-32)) end
--- a.sa's accept function
-```
+**Q185** — Simulated annealing escapes local optima by
+sometimes accepting WORSE moves, with a probability
+governed by a temperature that cools as the eval budget
+drains (T = 1 - h/b).
+a. State the acceptance rule in words ([MH](#glossary)) —
+and what do h and b stand for?
+b. A searcher accepts strictly-better moves only,
+restarts disabled, on a landscape known to be rugged. It
+reports the same local optimum from every start near it.
+What is the mistake, its consequence, and the fix?
 
-**Q187** — a. In `T = 1 - h/b`, what are h and b, and what
-happens to acceptance as h -> b?
-b.
-```lua
-if accept(e, d, h, budget) then s, e = kid, d end
-if d < bd then bd, imp = d, h end
-if restart > 0 and h - imp > restart then
-  s, e = l.copy(data.rows[rand(#data.rows)]), huge end
--- oneplus1 inner loop (one assignment lost from restart)
-```
+**Q187** — egs.pdf's tournament indexed every result by
+its evaluation budget.
+a. "Budget is a first-class variable"
+(egs.pdf). What does that mean for reporting results?
+b. A paper reports final scores after 10,000 evaluations
+per method, on problems where practitioners can afford 50
+labels. Practitioners adopt the winner and get nothing.
+What is the mistake, its consequence, and the fix?
 
-**Q190** — a. SA beat LS at `[191]` vs `[196]`. The ONLY
-difference between them is which function?
-b.
-```lua
-bob, lob = a.track("sa", a.sa(d), d.cols, d.rows)
-y(bob)
--- a student reports y(bob) as "the quality of SA's best
--- INVENTED row". Same three questions.
-```
+**Q190** — Before scoring, `a.track` replaces each
+generated kid with its nearest REAL row.
+a. What honesty does the snap buy, and what ability does
+it cost?
+b. A results table presents invented rows' inherited y
+values as outcomes; one "discovered config" was never
+built, benchmarked, or seen.
+What is the mistake, its consequence, and the fix?
 
-**Q193** — a. [LS](#glossary): why must every new optimizer
-be raced against local search (and random)?
-b.
-```lua
-function m.ls(data,oracle,budget,restart,    p,tries)
-  p, tries = 0.5, 20
-  return m.oneplus1(data,
-    function(s, ...) ... end,
-    function(e,d) return d <= e end,
-    oracle, budget, restart or 100) end
-```
+**Q193** — a. Why must every new optimizer be raced
+against local search AND random search?
+b. A paper's new method beats NSGA-II on three datasets;
+no simpler baseline appears anywhere. Reviewer 2 asks one
+question. What is it?
 
-**Q195** — a. track logs a record only when what happens?
-b.
-```lua
-nbr = lull.near(cols, kid, rows, the.p)[1]
-d   = lull.disty(cols, nbr, the.p)
-if d <= bd then
-  bd, bob = d, nbr
-  lob[1+#lob] = {who=name, eval=h, gen=gen,
-                 disty=d, nbr=nbr} end
--- m.track inner loop
-```
+**Q195** — `a.race` keeps a record only when a kid beats
+the best disty seen so far, across ALL methods.
+a. Why does the resulting curve slope one way?
+b. A plot of "best so far" wiggles up and down across
+evaluations. Name the bookkeeping sin.
+What is the mistake, its consequence, and the fix?
 
-**Q197** — a. The 2x2 experiment of L8.6 varies which two
-factors?
-b.
-```lua
--- a student runs sa once (seed 1) and ls once (seed 1),
--- observes 0.09 < 0.27, and reports "SA is better than
--- LS on auto93". Same three questions.
-```
+**Q197** — a. The 2x2 experiment (acceptance x restarts):
+what question does each factor isolate?
+b. "SA beat LS 0.09 to 0.27, so simulated annealing is
+better than local search on auto93" — from one seed each.
+What is the mistake, its consequence, and the fix?
 
-**Q199** — a. [GA](#glossary): name the three operators a
-generation applies, in order.
-b.
-```lua
-good = function(t,    a,b)
-  a = t[rand(#t)]
-  for _ = 2,the.tour do
-    b = t[rand(#t)]
-    if better(a,b,ref) then a=b end end
-  return a end
--- ga's tournament
-```
+**Q199** — a. [GA](#glossary): the three operators of one
+generation, in order.
+b. A "genetic" algorithm mutates and selects but never
+recombines. On problems with strongly coupled parameters
+it matches plain (1+1) search at triple the cost; on
+building-block problems it leaves its only advantage
+unused.
+What is the mistake, its consequence, and the fix?
 
-**Q201** — a. Why does a stepper API (one generation per
-call) cost the memory of ONE population?
-b.
-```lua
-cut = rand(#data.cols.x)
-for j,c in ipairs(data.cols.x) do
-  u[#u][c.at]= (j <= cut and mum or dad)[c.at] end
--- ga crossover (intent: the cut must leave at least one
--- gene from EACH parent)
-```
+**Q201** — Every optimizer here is a closure yielding one
+generation per call, holding its population inside.
+a. What does "one
+generation per call" buy in memory and control?
+b. A framework materializes all 1,000 generations as a
+list "for later analysis"; the analysis only ever reads
+the last one.
+What is the mistake, its consequence, and the fix?
 
-**Q203** — a. What is `ref` in `a.ga(d, a.knn(d))`, and who
-consumes it?
-b.
-```lua
-return function()
-  gen = (gen or 0) + 1
-  pop = crossOver(#pop, selects(l.map(pop,mutate)))
-  return gen, pop, ref end
--- ga's stepper (its stopping condition is gone)
-```
+**Q203** — `a.ga(d, a.knn(d))` sets aside rows the GA
+never evolves from, and scores candidates against them.
+a. What is that `ref` pool in
+`a.ga(d, a.knn(d))`, and which principle does scoring
+against it serve?
+b. A surrogate-guided GA evaluates kids against the same
+rows it evolved FROM, and its "improvement" curve looks
+suspiciously like memorization.
+What is the mistake, its consequence, and the fix?
 
-**Q205** — a. [DE](#glossary)'s step size needs no schedule.
-What provides the auto-scaling?
-b.
-```lua
-repeat a = l.anys(pop,3)
-until a[1]~=a[2] and a[2]~=a[3]
-kid = lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
--- de's parent pick
-```
+**Q205** — DE's step is F times the difference of two
+current members — and members converge over time.
+a. So DE needs no step-size schedule. What
+provides the automatic scaling?
+b. A tuned-by-hand cooling schedule for mutation size took
+a graduate student three weeks; DE's two knobs were never
+tried. What did the student rediscover, badly?
 
-**Q208** — a. In de, a kid replaces its parent only if...?
-What search style is that called?
-b.
-```lua
-d = y(kid); kids[1+#kids] = kid
-if d < es[i] then pop[i] = kid end
--- de's replacement (one update lost)
-```
+**Q208** — In each de sweep, every member spawns one kid
+via extrapolation.
+a. The replacement rule: a kid replaces whom,
+when? What does that greedy locality preserve?
+b. A variant lets any good kid replace the population's
+WORST member. Diversity craters and the population
+converges onto one basin in five generations. Why did the
+original rule avoid this?
 
-**Q211** — a. [RACE](#glossary): why merge optimizers onto
-one evals-axis instead of comparing finals?
-b.
-```lua
-all = l.keysort(all, function(e) return e.disty end)
-lob, bd = {}, huge
-for _,e in ipairs(all) do
-  if e.disty < bd then bd = e.disty; lob[1+#lob] = e end end
--- m.race's merge
-```
+**Q211** — a. [RACE](#glossary): why compare optimizers on
+an evaluations axis rather than final scores?
+b. Two methods both end at disty 0.09. One got there by
+evaluation 16, the other by 1,900. A "results table" shows
+only the finals: a tie.
+What is the mistake, its consequence, and the fix?
 
-**Q214** — a. In the `[219]` table, what does the
-`average` row anchor for the reader?
-b.
-```lua
-row = {e.who, e.eval, l.o(e.gen), l.o(e.disty)}
-for _,c in ipairs(ys) do row[1+#row] = l.o(e.nbr[c.at]) end
--- report's per-record row; a student swaps e.nbr for the
--- raw kid the optimizer generated. Same three questions.
-```
+**Q214** — a. The race table's first row is "average".
+What question does every later row get measured against?
+b. A slide shows "ga found disty 0.15!" with no baseline
+row. The audience cannot tell if that is genius or the
+table average.
+What is the mistake, its consequence, and the fix?
 
 **Q217** — a. [PARETO](#glossary): define domination; what
-is the front?
-b.
-```lua
--- a tool returns the single row minimizing
--- 0.5*norm(Lbs) - 0.5*norm(Mpg) and calls it "the Pareto
--- front" of auto93. Same three questions.
-```
+is the front; what does a scalarizer return instead?
+b. A tool computes one weighted-sum optimum and labels it
+"the Pareto front" in the deliverable to stakeholders, who
+needed the menu of trade-offs.
+What is the mistake, its consequence, and the fix?
 
-**Q219** — a. [GP](#glossary) evolves what, with fitness
-measured how — and which SE field grew from it?
-b.
-```lua
--- a GP repair system's fitness is "all failing tests now
--- pass". It ships a patch that deletes the buggy feature
--- entirely. Same three questions ([APR](#glossary)).
-```
+**Q219** — a. [GP](#glossary) -> [APR](#glossary): what is
+evolved, what is fitness — and what classic failure does
+test-based fitness invite?
+b. An auto-repair bot's patch makes all failing tests pass
+by deleting the feature under test. Fitness: 100%.
+What is the mistake, its consequence, and the fix?
 
 **Q220** — a. egs.pdf's tournament: what migrated as the
-budget grew, and what floor did every winner have to beat?
-b.
-```lua
--- a paper proposes a new SBSE optimizer, comparing it to
--- NSGA-II on 3 datasets at one budget of 10,000 evals,
--- without a random-search arm. Same three questions
--- ([SBSE](#glossary), [BETS](#glossary)).
-```
+budget grew, and what floor must every winner beat?
+b. A team standardizes on one optimizer company-wide
+"because it won our benchmark" — run at a single budget
+ten times larger than any real project's.
+What is the mistake, its consequence, and the fix?
 
-**Q224** — a. [ACQ](#glossary): the acquirer scores each
-unlabeled row with what expression?
-b.
-```lua
-top = l.keysort(unlab,
-  function(r) return score(data,best,rest,r) end)
-lab:add(top[1]); best:add(top[1])
--- m.acquire's pick (one argument is gone)
-```
+**Q224** — acquire maintains two evolving tables — best
+and rest — over the labeled rows so far.
+a. [ACQ](#glossary): what score decides which
+row gets the next label, and what two models compute it?
+b. A labeling crew works through the unlabeled pool in
+file order ("it's fair"), burning the budget before
+reaching the region where the model was uncertain.
+What is the mistake, its consequence, and the fix?
 
-**Q228** — a. After 30 acquired labels vs 30 random labels
-(`[227]` vs `[229]`), what differed and why?
-b.
-```lua
-lab, best, rest, unlab = warmStart(data, data.rows, start)
--- m.acquire's first move (one preparation step is gone)
-```
+**Q228** — a. Acquired labels beat random labels at
+`[227]`/`[229]`. Why — what does the acquirer steer
+toward?
+b. An active learner is warm-started on the FIRST ten rows
+of a file sorted by year. Everything it then "wants" is
+old. Name the threat and the one-line discipline that
+prevents it ([XVAL](#glossary)).
+What is the mistake, its consequence, and the fix?
 
-**Q233** — a. [BOB](#glossary): list the pipeline's five
-stages in order.
-b.
-```lua
-sorted = l.keysort(teH, function(r)
-  return lull.disty(lab.cols, r, the.p) end)
-best = l.keysort(l.slice(sorted, 1, the.check), d.y)[1]
--- m.bob's test-side ranking (intent: spend NO labels
--- beyond the.check on the test half)
-```
+**Q233** — a. [BOB](#glossary): the five pipeline stages,
+and the headline number (labels spent vs rows ranked)?
+b. A "budget-aware" pipeline quietly computes true disty
+on every test row to pick its final answer, then reports
+"only 34 labels used".
+What is the mistake, its consequence, and the fix?
 
 [contents](#contents)
 
 ---
 
+
 <a name="answers"></a>
 # Answers
 
-**4.** a) First time: runs lib.lua, returns its module table;
-after: returns the cached table, free. b) Error: the RNG is
-never seeded from `the.seed`. Consequence: every stochastic
-result becomes unrepeatable run-to-run. Fix: seed the
-generator from the parsed seed before dispatch.
-
-**5.** a) Parsed from each file's help text (`--key=val`
-lines); the CONF pattern — docs ARE the defaults. b) Error:
-o2 no longer returns x. Consequence: chained uses
-(`return m.o2(...)` style, chk's value plumbing) get nil.
-Fix: return the value after printing it.
-
-**7.** a) lib creates `the` once and exports it; lull/lapps
-add their options into the same table at require time.
-b) Error: the `s~="false"` test is gone. Consequence:
-`thing"false"` returns the STRING "false" (truthy!), so
-boolean flags can never be turned off. Fix: map the false
-literal to boolean false before the number/string fallback.
-
-**9.** a) `Lbs-`: numeric goal, minimize. `HpX`: ignored
-entirely. `origin`: lower-case first letter, symbolic
-predictor. b) Error: greedy `(.*)` swallows the trailing
-spaces. Consequence: trailing whitespace survives trimming,
-so `thing(" 42 ")` coerces but `"a "` ~= `"a"` — symbol
-counts split. Fix: make the capture lazy so the trailing
-spaces match the tail pattern.
-
-**11.** a) The number 42 (not a string); arithmetic, Num vs
-Sym typing, and comparisons all depend on real types.
-b) Error: both gsubs lost their `^` anchors. Consequence:
-a path like `/data/~old/$MOOT.csv` gets its INTERIOR `~`
-and `$MOOT` rewritten. Fix: substitute only at the start of
-the string.
-
-**13.** a) `pairs` order is not deterministic; sorting keys
-makes printed output stable so seeded runs diff cleanly.
-b) Error: no assert on a failed open. Consequence: on a bad
-path, `f` is nil and the first read crashes with a cryptic
-"index a nil value" far from the cause. Fix: fail loudly at
-open time, naming the file.
-
-**15.** a) One row in memory at a time: constant memory,
-results start immediately, works on files bigger than RAM.
-b) Error: pattern unanchored to line start (whitespace
-prefix rule lost). Consequence: any help line CONTAINING a
-dash anywhere prints, so ACTIONS/OPTIONS listings show
-junk. Fix: require the dash (after optional indent) at the
-start of the line.
-
-**18.** a) The header row is consumed by the iterator too —
-398 cars + 1 header = 399 yields. b) Error: the seed reset
-before pcall is gone. Consequence: each test's randomness
-depends on which tests ran before it — failures appear and
-vanish with test order. Fix: reseed from the.seed before
-every test body.
-
-**22.** a) Record and set RNG seeds so any stochastic result
-can be re-run exactly; vary seeds only deliberately.
-b) Error: unknown flags are accepted silently (the
-assert-on-known-key is gone). Consequence: a typo like
-`--sede 7` sets a junk key and the real seed stays default —
-silently. Fix: reject flags that don't match an existing
-setting, loudly.
-
-**24.** a) The list part, one level deep (new outer table,
-same inner references); dictionary keys are not copied.
-b) Error: sort returns nothing. Consequence:
-`l.sort(...)[1]` indexes nil and crashes every chained
-caller. Fix: return the table after sorting.
-
-**26.** a) Sorting is in-place; copying first preserves the
-original order for later use (`[25]` proves it survived).
-b) Error: push returns the table, not x. Consequence:
-idioms like `rest:add(table.remove(...))`-style chains and
-`return l.push(t, thing)` now hand back the wrong value.
-Fix: return the pushed item.
-
-**27.** a) fn is any function of one item; Lua functions are
-first-class values, passable like numbers. b) Error: `pairs`
-instead of `ipairs`. Consequence: order of results is no
-longer the list's order (and dict keys would sneak in) —
-map of a row scrambles the row. Fix: walk only the array
-part, in order.
-
-**29.** a) Wrap each item as {key,item}, sort wrapped pairs,
-unwrap. fn runs once per item, not once per comparison.
-b) Error: sorts on field 2 (the item) instead of field 1
-(the key). Consequence: sorts by raw items — for rows,
-nonsense or a crash comparing tables. Fix: compare the
-computed keys.
-
-**31.** a) Count from the end: -2 means "second-last", so
-1..-2 is everything but the last element. b) Error: the
-`hi > n` clamp is gone. Consequence: slice(t, 1, 999) walks
-past the end, filling the result with nils (and #u lies).
-Fix: cap hi at the table length.
-
-**33.** a) So `[33]`'s shuffle is the same for every reader;
-without it, your book and mine disagree. b) Error: swap
-partner drawn from the whole table (`rand(#t)`) instead of
-`rand(i)`. Consequence: still "shuffled" but BIASED — some
-permutations more likely than others; statistics built on
-it inherit the bias. Fix: draw the partner from positions
-1..i (Fisher-Yates).
-
-**35.** a) Count n, mean mu, and m2 (sum of squared
-deviations); together they give mean and sd of everything
-seen. b) Error: d computed AFTER mu was updated.
-Consequence: m2 accumulates the wrong cross-term; sd is
-silently wrong (try {1,2,3,4,5}: sd ~= 1.58). Fix: capture
-the deviation from the OLD mean before updating mu, then
-multiply by deviation from the new mean.
-
-**37.** a) Learners can update per-row in O(cols), so
-streaming, active learning, and test-then-train all become
-cheap — no batch retraining anywhere. b) Error: the n<2
-guard is gone. Consequence: first value yields division by
-zero (m2/0) — every fresh Num poisons downstream math with
-nan/inf. Fix: define spread as zero until two values arrive.
-
-**39.** a) 0 bits; 2 bits; entropy is measured in bits
-(log base 2). b) Error: natural log. Consequence: answers
-in nats, not bits — `[40]`'s 2.0 becomes 1.386; any
-threshold tuned in bits is now wrong. Fix: take logs base 2.
-
-**43.** a) The count of elements <= x (rank); input must be
-sorted ascending. b) Error: loop condition `lo<hi` instead
-of `lo<=hi`. Consequence: terminates one probe early on
-some inputs, returning off-by-one ranks; cliffs/ks built on
-it shift subtly. Fix: continue while the bounds still
-overlap (lo<=hi).
-
-**45.** a) pdf answers "how common is x"; cdf answers "what
-fraction lies at or below x". b) Error: N starts at 0, so a
-key with count 0 can never win — but lull's has{} never
-stores zero counts, so the planted risk never fires here.
-Consequence: none in this codebase (it's a latent trap if
-zero-count keys ever appear). Fix: initialize the best
-count below any possible value (e.g. -1) so behavior is
-correct by construction, not by accident.
-
-**47.** a) n (count), mu (mean), m2 (for sd) — the welford
-state. b) Error: the "?" guard is gone. Consequence: the
-first missing cell feeds the string "?" into arithmetic and
-crashes the load. Fix: skip don't-know values, returning
-them unchanged.
-
-**49.** a) So any container (Cols, Data, adds) can drive
-either through one protocol: add, mid, spread — polymorphism
-by convention. b) Error: count bumped by 1, not by w.
-Consequence: weighted adds (w~=1) make has{} and n disagree;
-mode still works but every n-based probability (like,
-likes) is wrong. Fix: bump the total by the weight.
-
-**50.** a) `{red=3, blue=1}`; mode = red (the argmax key,
-not a field). b) Error: entropy of the COUNT (a number),
-not the counts table. Consequence: l.ent iterates a number —
-crash (or nonsense if pairs on non-table). Fix: pass the
-frequency table, not the total.
-
-**53.** a) src = list or iterator to fold; it = the summary
-object (default fresh Num); fn = optional per-item
-extractor. b) Error: list branch ignores fn. Consequence:
-`m.adds(rows, Sym.new(), getterFn)` summarizes whole row
-tables instead of the extracted field — type chaos.
-Fix: apply the extractor in both branches.
-
-**55.** a) y (it ends in +); goal = 1, meaning maximize.
-b) Error: `find"X"` unanchored. Consequence: any name
-CONTAINING X (`X264`, `eXtra`) is silently ignored as a
-column. Fix: test for X only as the final character.
-
-**57.** a) The cached centroid is stale the moment any
-column updates; nil forces recompute on next request.
-b) Not wrong — just recomputes every call. Consequence:
-centroid cost goes from O(1) amortized to O(cols) per call;
-kmeans (which calls mid per cluster per iteration) slows
-measurably. Fix: cache the result and invalidate on add —
-which is exactly what the real code does.
-
-**60.** a) It becomes the schema: Cols.new(row) builds typed
-columns from the names; it is metadata, not data. b) Error:
-the header is also pushed into rows and added to columns.
-Consequence: row 1 is a row of strings — every Num chokes
-on (or pollutes with) column names. Fix: first row builds
-columns only; data starts at row two.
-
-**63.** a) Copies the schema (fresh empty columns from the
-same names); shares the names table; copies no rows unless
-seeded. b) Error: `Data.new(i.cols.names)` passes a LIST OF
-STRINGS as src, so adds treats each name as a row.
-Consequence: crash or one garbage "row" per column name.
-Fix: wrap the names as the single header row of the new
-source (a list containing one list).
-
-**66.** a) Mid of every column — O(cols), read from the
-running summaries; no pass over rows. b) Error: `find"-"`
-unanchored. Consequence: any name containing a dash
-anywhere (`pre-tax`, `Wt-2`) is treated as minimize —
-goal=0 for columns that aren't even goals. Fix: match the
-minus only at the end of the name.
-
-**68.** a) origin: nominal (mode/entropy legal); Lbs-:
-ratio (means/sds legal); means of nominals are nonsense.
-b) Error: "?" no longer filtered when collecting seen
-values. Consequence: a cut `origin == "?"` gets emitted —
-splitting on ignorance; tree branches become unreadable and
-misleading. Fix: skip missing cells when enumerating
-values.
-
-**70.** a) Digit-like ordinals (Model year) behave
-acceptably under interval math; the CSV protocol makes the
-choice visible and reversible. b) Error: the "?"
-passthrough is gone. Consequence: norm("?") does arithmetic
-on a string — crash on first missing cell in distance code.
-Fix: return don't-know unchanged before any arithmetic.
-**72.** a) Raw ranges differ wildly (lbs in thousands, mpg
-in tens); unnormalized, the biggest-range column IS the
-distance. b) Error/issue: min-max normalization.
-Consequence: one 1E6 outlier crushes every other value into
-a corner; distances between normal cars approach zero. Fix:
-normalize by mean and spread through a bounded squashing
-function (what norm actually does).
-
-**74.** a) "What fraction of this column lies below v" —
-a CDF position. b) Error: first imputation line assigns the
-NEAR end (v2>0.5 -> 1) instead of the far end. Consequence:
-optimistic missing-value handling — unknown cells pull rows
-TOGETHER; clustering quietly glues ignorance. Fix: when one
-side is unknown, assume it sits at the end of the scale
-FARTHEST from the known value.
-
-**75.** a) x columns only — distance in goal space would let
-the answer leak into the question. b) Error: both-missing
-case adds 0. Consequence: rows sharing missing cells look
-identical there — total ignorance counted as perfect
-similarity. Fix: when both are unknown, add the maximum
-disagreement (1).
-
-**78.** a) Distance from a row's normalized goals to the
-ideal corner (heaven); a row already perfect on every goal.
-b) Error: iterates cols.x. Consequence: "distance to heaven"
-computed over inputs — goals ignored entirely; every
-downstream ranking optimizes noise. Fix: walk the y columns.
-
-**80.** a) The header's `+`/`-` marks plus norm — disty
-ranked all 398 rows with no human labels. b) Error: `l.gt`
-makes keysort descending. Consequence: [1] is the WORST
-car; every "best" downstream is inverted. Fix: sort
-ascending (drop the comparator) — heaven is distance 0.
-
-**83.** a) Chebyshev: only the single worst goal matters.
-b) Error: final root is `^p`, not `^(1/p)`. Consequence:
-distances are raised to p not rooted — ordering survives
-(monotone) but magnitudes are wrong; anything comparing
-distances to thresholds (win, sd-scaled gaps) breaks. Fix:
-take the p-th root of the mean.
-
-**86.** a) There is none — the data is the model; queries
-are answered at lookup time by neighbors. b) Error: no
-self-park (query==r case gone). Consequence: when the query
-is itself a member of rows, its nearest neighbor is ITSELF
-at distance 0 — anomaly scores and surrogates silently
-optimistic. Fix: detect identity and banish it past the
-maximum distance.
-
-**88.** a) So "nearest" never means "myself" — callers want
-a NEIGHBOR, not the query back. b) Error: identity mapped
-to 0, the FRONT. Consequence: opposite of intent — self is
-always the 1-NN; `[90]`'s neighbor list starts with the
-query. Fix: map identity to a value beyond the metric's
-maximum (the code uses 2 > 1).
-
-**90.** a) A 0..100 "how close to the best observed" score:
-100 = at (or within noise of) the best, 0 = median. b) One
-gone guard: the rng==0 check (also the near-best clamp).
-Consequence: on a y-degenerate table (all rows equal),
-mid-lo is 0 and win divides by zero -> nan percolates to
-reports. Fix: when best and median coincide, declare
-perfection (100) rather than divide.
-
-**93.** a) ZIT compares two rows directly (a duel); D2H
-scores one row absolutely. Duels resist scale weirdness;
-absolute scores sort whole tables cheaply. b) Error: final
-comparison flipped (`>`). Consequence: better() returns the
-LOSER — tournament selection breeds the worst; `[94]`/`[95]`
-both invert. Fix: smaller mean loss wins (less-than).
-
-**95.** a) Yes — when neither direction's swap loses less,
-both calls return false: a tie. b) Issue: late-read p.
-Consequence: distances computed before and after the change
-disagree — cached views, poles, and trees built earlier are
-in a different metric than later queries; subtle
-irreproducibility. Fix: bake p at view-creation (what dxdy
-does) so a view is one consistent metric.
-
-**97.** a) pdf — a height saying how common the value is
-near v, not a rank. b) Error: the `the.k*prior` smoothing
-term is gone from the numerator. Consequence: one unseen
-symbol returns exactly 0; after logs, -inf erases all other
-evidence — the zero problem. Fix: add k imaginary
-prior-weighted observations to every count.
-
-**99.** a) One unseen value zeroing out an entire product of
-likelihoods. b) Error: the +1E-32 floor on sd is gone.
-Consequence: a constant column has sd 0 — division by zero
-in z, nan likelihoods everywhere. Fix: pad the spread with
-a tiny epsilon so degenerate columns stay finite.
-
-**101.** a) Products of many tiny numbers underflow to 0;
-cure: add logs instead of multiplying. b) Error: that
-intern multiplied raw likelihoods. Consequence: on wide
-data (soybean: 35 columns) products underflow; all classes
-score 0 and argmax is arbitrary. Fix: sum logarithms of the
-likelihoods and of the prior.
-
-**103.** a) "?" carries no evidence either way; skipping is
-the honest treatment. b) Error: iterates all columns, not
-x. Consequence: the klass cell itself joins the evidence —
-the answer leaks into the question; accuracy becomes a lie.
-Fix: score evidence over x columns only.
-
-**105.** a) argmax needs only ORDER, not calibrated
-probabilities; wrong absolute values with right order still
-classify correctly. b) Error: train-then-test (add before
-predict). Consequence: the classifier has already seen each
-row it predicts — accuracy inflated; honest streaming
-evaluation destroyed. Fix: predict and score first, then
-learn the row.
-
-**107.** a) Overfitting, order effects, learner variability.
-b) Error: testing on training data. Consequence: 94% says
-"memorized", not "learned"; production performance unknown.
-Fix: hold out unseen rows for scoring (shuffle, split,
-repeat — XVAL).
-
-**110.** a) pd = of the actual positives, fraction caught;
-pf = of the actual negatives, fraction falsely alarmed. At
-1% prevalence, "always say no" has 99% accuracy and pd 0.
-b) Error: pd's formula shown is precision (tp/(tp+fp)), not
-recall. Consequence: report mislabels its columns —
-decisions made on the wrong tradeoff. Fix: recall divides
-tp by actual positives (tp+fn).
-
-**112.** a) Assign rows to nearest centroid; recompute each
-centroid as its cluster's mids. b) Error: empty-cluster
-guard gone. Consequence: an empty cluster yields a
-degenerate mid (fresh columns, n=0) — centroid of nothing;
-next iteration crashes or warps. Fix: drop (or reseed)
-clusters that captured no rows.
-
-**114.** a) Each step (assign, recenter) cannot increase
-mean within-cluster distance — it's coordinate descent on
-that error. b) Error: argmin given the max comparator.
-Consequence: rows assigned to their FARTHEST centroid;
-"clusters" are anti-clusters, errs grows. Fix: assign to
-the nearest centroid.
-
-**117.** a) Squared distance to the nearest existing
-centroid; squaring sharpens preference for far points.
-b) Error: weights inverted (1/d^2). Consequence: new seeds
-land ON TOP of existing centroids — the exact failure kpp
-exists to prevent. Fix: weight proportional to squared
-distance, not its reciprocal.
-
-**119.** a) Centroids, counts, and per-cluster summaries
-come free — a cluster knows its own mids and spreads.
-b) Error: unseeded second run (protocol). Consequence: the
-two runs are different samples of kmeans' randomness;
-comparing them as if deterministic invites false
-conclusions. Fix: reseed identically before each run, or
-treat results as distributions (lecture 10).
-
-**123.** a) For each arriving row: predict, score the
-prediction, only then learn the row. b) Error: wait set to
-#rows. Consequence: warm-up never ends — zero predictions
-are ever scored; the confusion matrix is empty. Fix: keep
-the warm-up a small constant (the.wait), then start
-scoring.
-
-**125.** a) A test: column position (at), an operator, and
-a threshold value (plus display labels). b) Error: loop
-runs to bins, not bins-1. Consequence: the last "percentile"
-is the maximum — a cut `x <= max` matches everything; a
-useless always-true split competes with real ones. Fix:
-emit one fewer cut than bins.
-
-**127.** a) Equal-width bins can be empty under skew;
-percentile spacing guarantees populated candidates.
-b) Error: "?" imputation gone. Consequence: missing cells
-flow into op() — string vs number comparison crashes the
-split. Fix: substitute the column's mid before testing.
-
-**129.** a) Size-weighted mean spread of the two sides'
-y-summaries; lower = purer split. b) Error: empty-side
-guard gone. Consequence: a cut matching nothing scores as
-its one side's spread — can look "best" while splitting
-nothing; trees recurse on empty halves. Fix: return
-infinitely-bad for any cut that fails to divide the rows.
-
-**131.** a) Pick the best single cut now, never reconsider;
-risks locally-good, globally-poor trees. b) Error:
-keep-if-greater. Consequence: bestCut returns the WORST
-cut; trees actively maximize impurity. Fix: keep the
-minimizer.
-
-**133.** a) Too few rows to split (leaf), or no cut leaves
-both sides big enough. b) Error: the both-sides>=leaf check
-is gone. Consequence: a cut putting 0 rows on one side
-recurses forever on the other — stack overflow on real
-data. Fix: recurse only when both halves meet the minimum.
-
-**135.** a) Best and worst leaf, ranked by mean disty of
-each leaf's rows. b) Error: Num summarizer on a klass!
-task. Consequence: y is a symbol; Num:add chokes on strings
-(or treats labels as numbers) — classification trees need
-the entropy summarizer. Fix: summarize splits with the Sym
-type when the goal is symbolic.
-
-**138.** a) When humans must audit, debug, or be persuaded,
-a readable artifact with slightly worse accuracy wins.
-b) Error: "?" imputation gone from descent. Consequence: a
-missing cell at any internal node crashes routing — or
-mis-routes if comparison coerces. Fix: impute the node's
-mid before applying its test.
-
-**140.** a) Interpretable = the model itself is readable;
-explainable = a second model tells stories about a black
-box. b) Error: conceptual — ls.mu is the average LEAF SIZE
-(the default leafStats statistic), not accuracy.
-Consequence: a meaningless number presented as quality.
-Fix: state what leafStats folds by default; compute
-accuracy by scoring predictions, not by describing tree
-shape.
-
-**142.** a) Extrapolate beyond seen data; stay stable under
-reshuffling (near-tied cuts flip); model trends within a
-leaf. b) Error: right subtree never visited. Consequence:
-leafStats sees only the left spine — counts, sizes, audits
-all silently halved. Fix: recurse into both children.
-
-**144.** a) Seeing, doing, imagining; the tree lives on
-rung one (association). b) Error: rung-one pattern read as
-rung-two policy. Consequence: cylinders correlate with
-disty via design briefs and engine families; removing
-cylinders by fiat need not improve anything. Fix: treat the
-branch as a hypothesis; test it with an intervention (build
-or A/B) before mandating ([LADDER](#glossary)).
-
-**146.** a) The leaf's ROWS; users fold them into anything —
-means, modes, counts ([POLY](#glossary)). b) Claim is false
-for tree (each row lands in exactly one leaf; counts sum to
-#rows) and TRUE for ftree (rows are cap-sampled WITH
-replacement, so duplicates inflate counts). Consequence of
-confusing them: bogus sanity checks. Fix: state that
-ftree's counts describe its sample, not the table.
-**148.** a) O(n): pick random row, find something far from
-it, find something far from THAT. b) Error: takes [#rows]
-(the absolute farthest) instead of the 90th percentile.
-Consequence: poles snap to outliers; one freak row defines
-the projection axis for a whole subtree. Fix: take a
-far-but-not-extreme rank (the code uses 0.9).
-
-**150.** a) Only x columns; coherence comes from distance —
-near rows share structure, and (the A7 bet) structure
-correlates with goals. b) Error: projection is d(r,a)+d(r,b)
-(sum), not the difference. Consequence: the sum is roughly
-constant along the a-b axis — the projection no longer
-separates the poles; splits become noise. Fix: project by
-the DIFFERENCE of distances to the two poles.
-
-**153.** a) They collapse onto a few low-dimensional
-regions, so a handful of geometric probes maps the space.
-b) Error/issue: cap=2048 on a 398-row table samples WITH
-replacement up to 2048. Consequence: node counts sum to
-~2048, rows appear many times, leaf statistics describe the
-resample — confusing anyone auditing against the table.
-Fix: cap the sample at the table size (pass #rows) when the
-table is small.
-
-**155.** a) Independent column sampling makes incoherent
-chimeras (4000-lb 40-mpg cars); leaf-local blending keeps
-covariance. b) Error: the #leaf.rows>=3 guard is gone.
-Consequence: anys(rows,3) on a 2-row leaf repeats a row;
-extrapolate degenerates (b==c -> zero step) or worse on
-1-row leaves. Fix: only synthesize from leaves with at
-least three rows.
-
-**158.** a) The first parent (a); its y cells describe a
-DIFFERENT x-point — stale labels. b) Error: blending over
-all columns including y. Consequence: synthetic rows get
-invented goal values that LOOK measured — downstream code
-can no longer tell real from fabricated labels. Fix: blend
-x columns only; leave y visibly inherited (and suspect).
-
-**160.** a) The distance to its nearest neighbor within its
-ftree leaf — calibrated on every training row. b) Error:
-takes the SECOND neighbor ([2]). Consequence: for training
-rows, [1] is the parked self... actually [1] is the true
-nearest non-self; [2] skips a real neighbor — scores
-inflate, calibration shifts, alarms over-fire. Fix: take
-the first (nearest non-self) neighbor.
-
-**162.** a) auto93's x-space is coarse — many cars share
-exact x values, so the typical NN distance is 0; the body
-of the calibration sits low. b) Error: returns the raw
-distance, not dn:norm(distance). Consequence: output is no
-longer a 0..1 CDF position; thresholds like 0.9 are
-meaningless against raw distances. Fix: pass the distance
-through the calibrated Num's norm.
-
-**165.** a) Give all candidates a small budget; keep the
-best half; double the survivors' budget; repeat until one
-remains. b) Error: uniform full-cost evaluation.
-Consequence: 1,000 hours spent where ~970 candidates were
-visibly bad after minutes — triage refused. Fix: cheap
-shallow passes first, escalate only survivors (MFID).
-
-**168.** a) Spend evaluations unevenly: cheap looks
-everywhere, real budget only on the promising. b) Error:
-the `if c.mu` check is gone — the Sym column (origin) also
-gets 1E6. Consequence: pick/extrapolate-style code and
-distx treat origin's 1E6 as just another unseen symbol
-(distance contribution capped at 1), so the "obvious"
-outlier scores LOWER than intended; worse, Sym frequency
-tables now hold a numeric key. Fix: slam only numeric
-columns; leave symbolic cells to legal values.
-
-**170.** a) Not failure — synthesis should mostly stay in
-the body; 45/50 in the tail would mean the generator
-fabricates off-manifold rows. b) Error: only the upper tail
-counted. Consequence: misses the LOWER tail (suspiciously
-clustered duplicates, cdf<0.1) — half the alarm definition
-gone. Fix: flag both tails of the calibrated CDF.
-
-**171.** a) Synthetic data generation and anomaly
-detection — both ftree + leaf-local nearest-neighbor
-distance. b) Error/issue: each detector builds its own
-randomized ftree without a shared seed. Consequence: two
-detectors disagree on the same row — scores are
-model-relative; comparing them across runs needs seed
-discipline. Fix: reseed before construction (or build
-once and share) when comparability matters.
-
-**173.** a) A gaussian-ish step around the current value,
-scaled by the column's sd, clamped to mu+-3sd. b) Error:
-clamp gone. Consequence: ~0.3% of steps land outside any
-seen data — mutants drift off-distribution and surrogate
-scores there are fiction ([ANOM](#glossary)). Fix: clamp
-mutated numerics into the column's plausible range.
-
-**175.** a) The caller's row survives — search needs the
-parent intact to compare child against. b) Error: out
-aliases row (no copy). Consequence: mutation edits the
-ORIGINAL — in search loops, the population corrupts itself;
-in `[177]`, d.rows[1] itself changes. Fix: copy the row
-before mutating.
-
-**178.** a) Along the difference of two population members —
-the population's own geometry suggests both direction and
-scale. b) Error: the `col ~= keep` test is gone.
-Consequence: no dimension is protected, so a kid can differ
-from its parent in EVERY gene — DE loses its
-one-dimension-guaranteed-inherited property; convergence
-suffers. Fix: reserve one randomly chosen dimension that
-always keeps the parent's value.
-
-**180.** a) Their y cells were copied from a parent at a
-different x — scoring them rewards fiction. b) Error: the
-oracle scores the synthetic row's own (stale) y.
-Consequence: search chases inherited labels — optimization
-of a photocopier. Fix: score a mutant by the true disty of
-its nearest REAL row.
-
-**182.** a) Regions far from all labeled rows — exactly
-where the anomaly detector fires; the surrogate
-extrapolates worst where data is thinnest. b) Error: near1
-returns the whole sorted LIST, not its first row.
-Consequence: y(list) — disty of a list of rows — crash or
-nonsense. Fix: take the first (nearest) row before scoring.
+**4.** a) That careful reading of small codebases yields
+insight that flying over details cannot — demonstrated by
+building working AI from a few hundred readable lines.
+b) Mistake: reading ABOUT code instead of running it.
+Cost: recall without skill — no debugging instinct, no
+feel for behavior. Fix: drive every claim through the
+REPL; the prompts exist to be typed.
+
+**5.** a) In the help text; the documentation and the
+defaults are one artifact, so they cannot drift.
+b) Mistake: two sources of truth. Cost: they WILL diverge
+(the first undocumented flag change), and the docs become
+lies. Fix: derive one from the other — parse defaults out
+of the help, as lull does.
+
+**6.** a) Each fact has one authoritative home; all other
+forms derive mechanically. CONF: help text is the home,
+`the` derives. CSV: the header is the home, Cols derive.
+b) Mistake: three independent homes for one fact. Cost:
+drift is guaranteed; whichever source a reader trusts,
+two others quietly disagree. Fix: pick one authority (the
+header — it travels with the data), derive or delete the
+rest.
+
+**7.** a) So a flag set once on the command line reaches
+every module — one knob, system-wide.
+b) Mistake: a private snapshot of shared config. Cost:
+`--p 4` changes three files' behavior but not the fourth —
+inconsistent metrics inside one run, brutal to debug. Fix:
+share the live table; never copy settings.
+
+**9.** a) A schema document, a column-role config, and the
+loader code to apply both — one line carries all of it.
+b) Mistake: schema separated from data. Cost: every tool
+needs side-channel knowledge; the pdf rots; nine columns
+of `c1..c9` mean nothing in six months. Fix: encode roles
+in the names ([LIL](#glossary)); the table becomes
+self-describing.
+
+**11.** a) Because types drive everything downstream:
+numbers get means/sds and arithmetic distance; strings get
+modes and equality distance.
+b) Mistake: strings forever. Cost: every column became
+symbolic — no means, no normalization, distance reduced to
+equal-or-not. Fix: coerce at the boundary, once, on the
+way in.
+
+**13.** a) Reproducibility ([SEED](#glossary)): identical
+runs must produce byte-identical output, and hash order
+isn't deterministic across machines.
+b) Mistake: asserting on nondeterministic order. Cost:
+flaky tests that pass locally and fail elsewhere — trust
+in the suite erodes. Fix: canonicalize (sort) before
+comparing, or assert on content not order.
+
+**15.** a) Constant memory and immediate results — the
+file never needs to fit in RAM.
+b) Mistake: materialize-then-process. Cost: memory scales
+with data, not with the question being asked; the laptop
+was never the problem. Fix: stream — fold each row into
+running summaries and discard it.
+
+**17.** a) Detect violated assumptions at the boundary and
+stop with a named cause; early crashes point at the fault,
+late ones point at a symptom rooms away.
+b) Mistake: silence sold as robustness. Cost: a green
+pipeline and a false "0 anomalies" — failure laundered
+into a result. Fix: fail loudly at the load boundary;
+robustness, if wanted, must be explicit and visible
+(logged fallback), never silent.
+
+**18.** a) The schema: column names, types, goals,
+ignores. Metadata, not a configuration.
+b) Mistake: counting the header as data. Cost: every count
+is off by one; small, silent, and it propagates into every
+downstream statistic. Fix: rows = lines minus one; better,
+count what the loader yields.
+
+**21.** a) "No new globals": Lua makes any undeclared
+assignment global, so leaks are one typo away — hence an
+automated exit audit, not a style hope.
+b) Mistake: convention without enforcement. Cost: rules
+decay under deadline pressure; the leak ships and couples
+strangers. Fix: make the program audit its own rule every
+run ([ROGUE](#glossary)) — lint, exit check, CI gate;
+review is the backup, not the mechanism.
+
+**22.** a) That it can be re-run exactly: seed recorded,
+seed set, randomness varied only on purpose.
+b) Mistake: unrepeatable claim. Cost: nobody — including
+the authors — can verify or debug the 12%; it is an
+anecdote with decimals. Fix: fixed recorded seeds, and
+repeats across seeds before claiming anything.
+
+**24.** a) Side effects at a distance: one consumer
+silently reordering data that another consumer assumes
+untouched.
+b) Mistake: in-place sort destroyed arrival order. Cost:
+the stream is now sorted best-first — an order effect
+([XVAL](#glossary)) that biases any incremental learner
+fed from it. Fix: rank a copy; leave shared data unmutated.
+
+**26.** a) Because "sort things by a computed property" IS
+most of the course: rows by distance (kNN), candidates by
+acquisition score, methods by mean score.
+b) The min-loop is fine for one cheap key. The real
+argument: when the key is expensive (a benchmark, a
+likelihood) or the whole ORDER is needed (take top-k, take
+percentiles), keysort computes each key once and returns
+the order — the loop recomputes or under-delivers. Fix:
+know which question you're asking — extremum vs ordering.
+
+**27.** a) Distance takes a row-scorer; trees take a
+summarizer factory; track takes a stepper. Behavior is
+plugged in, not hardcoded.
+b) Mistake: one function per behavior. Cost: combinatorial
+API growth, each variant a copy-paste to maintain. Fix:
+one verb that accepts the varying behavior as a function
+argument.
+
+**29.** a) When the key is an EVALUATION — a benchmark, a
+build, a label. Comparator-sorting calls it O(n log n)
+times; the budget dies in the sort.
+b) Mistake: expensive oracle inside a comparator. Cost:
+~13x the evaluation budget on 10,000 candidates — spent
+on sorting overhead, not search. Fix: score once per
+candidate (decorate), sort the scores.
+
+**31.** a) Because full scans are usually unnecessary:
+structure shows up in samples, and evaluations are the
+scarce resource ([MFID](#glossary), [SAMP](#glossary)).
+b) Mistake: rigor confused with exhaustiveness. Cost: all
+the speed of the data-light approach is gone; nothing was
+gained — sampled statistics were already inside noise.
+Fix: cap and sample by default; go exhaustive only when a
+measured difference justifies it.
+
+**33.** a) So the shuffle is a function of a recorded seed
+— anyone can regenerate the exact split.
+b) Mistake: publishing an unseeded shuffle. Cost: the
+exciting split is unreproducible; the result cannot be
+checked, extended, or trusted. Fix: reseed immediately
+before, record the seed in the paper.
+
+**35.** a) Count, mean, and m2 (running squared
+deviation) — mean and sd of everything seen, in three
+numbers.
+b) Mistake: storing history to recompute a mean. Cost:
+unbounded memory for a constant-space question; the
+proposed "sample the history" adds error to fix a
+non-problem. Fix: Welford — update three numbers per
+arrival, discard the value.
+
+**37.** a) Active learning (lecture 10) and test-then-
+train evaluation (lecture 5) — both need cheap per-row
+updates. (Streaming anything, really.)
+b) Mistake: "incremental" by full retrain. Cost: O(n) work
+per row, O(n^2) overall; hardware spend standing in for a
+three-line algorithm. Fix: summaries that update in place
+([WEL](#glossary)).
+
+**39.** a) Entropy: 0 bits = a sure thing; max bits =
+uniform confusion.
+b) Mistake: arithmetic on nominal codes ([NOIR]
+(#glossary)). Cost: "sd of status" depends on the
+arbitrary 1,2,3 assignment — renumber the labels and the
+number changes. Fix: symbols get entropy, not sd.
+
+**43.** a) Ranks ignore magnitude, so a few wild outliers
+can't dominate; SE data is full of wild outliers.
+b) Mistake: a means-based test on outlier-poisoned data.
+Cost: a handful of million-ms hiccups inflate variance
+until everything is "not significant" — a real difference
+hides. Fix: rank-based comparisons (Cliff's delta, KS),
+which the hiccups barely move.
+
+**45.** a) pdf: how common is x. cdf: what fraction sits
+at or below x.
+b) Mistake: read a height where a fraction was needed.
+Cost: histogram height depends on bin width — the number
+reported isn't a fraction of anything. Fix: cumulate
+(count cars <= 2,500, divide by n): a CDF read.
+
+**47.** a) add (learn a value), mid (central tendency),
+spread (confusion around it).
+b) Mistake in the review, not the model: a Num holds
+three numbers, no rows. Cost: a privacy non-issue blocks
+a compliant design. Fix: explain summaries-not-data;
+per-column (n, mu, sd) leaks no individual record (worth
+verifying for tiny n).
+
+**49.** a) add / mid / spread — same verbs, type-fitting
+math; containers call the verbs blind.
+b) Mistake: parallel implementations of one protocol.
+Cost: divergence — the "?" fix landed in two of three
+copies; the third silently corrupts. Fix: one polymorphic
+loop; types differ only inside their own add.
+
+**50.** a) Sym: mode and entropy. Num: mean and sd.
+b) Mistake: mid without spread. Cost: near-max entropy
+means the mode barely leads — "the typical car is
+American" overstates a weak plurality. Fix: report
+central tendency WITH its confusion, always.
+
+**53.** a) Iterators let summaries consume streams —
+files bigger than memory, generators, live feeds — not
+just arrays.
+b) Mistake: array-only API. Cost: forced
+materialization; memory scales with file size before the
+first statistic appears. Fix: accept anything that yields
+values one at a time.
+
+**55.** a) The header, at load time. Roles are data, not
+code.
+b) Mistake: role decided in a private code edit. Cost:
+the table now means different things in different hands;
+no artifact records the change. Fix: rename the column
+(`...+`), commit the new header — the role travels with
+the data.
+
+**57.** a) It is read off the per-column summaries — mids
+already maintained incrementally; no row scan.
+b) Mistake: O(rows) recompute inside an O(iterations x
+clusters) loop. Cost: k-means slows by orders of
+magnitude on big tables; the algorithm gets blamed. Fix:
+centroids from running summaries; recompute nothing.
+
+**59.** a) Make the common case automatic via naming
+conventions; reserve explicit config for exceptions. The
+convention: case + suffix decide type and role; the
+configuration eliminated: any per-table schema/mapping
+file.
+b) Mistake: per-dataset configuration for decisions a
+convention covers. Cost: copy-paste mappings rot; one
+stale entry silently corrupts a quarter of results — and
+nobody audits 200-line boilerplate. Fix: let names carry
+the decision ([COC](#glossary), [SSOT](#glossary)); make
+the rare exception, not the rule, explicit.
+
+**60.** a) It becomes the Cols schema; it is a different
+KIND of thing than a row, so storing it as data poisons
+every column with one string.
+b) Mistake: header ingested as a row. Cost: a phantom
+"car" whose cells are column names; numeric summaries
+corrupted or crashed. Fix: first row builds structure;
+data begins at the second.
+
+**63.** a) Lecture 5 (one table per class) and lecture 5
+again (one per cluster); lecture 10's best/rest too.
+b) Mistake: re-parsing the source per class. Cost: 19
+full file reads where one pass + 19 clones suffices;
+minutes for milliseconds. Fix: read once, clone the
+schema, route rows.
+
+**66.** a) From its NAME: `+` maximize, `-` minimize —
+recorded as goal = 1 or 0 at header parse.
+b) Mistake: a rename changed semantics, silently —
+`Lbs` (no dash) stops being a goal at all. Cost: the
+optimizer now ignores weight; every "best car" since the
+refresh is wrong, and nothing crashed. Fix: header names
+are an interface; guard them (review, checksum), don't
+"tidy" them.
+
+**68.** a) Nominal, ordinal, interval, ratio; a mean is
+fine on ratio and nonsense on nominal.
+b) Mistake: arithmetic below its scale. Cost: numbers
+that change under relabeling — zip-code means and
+priority sds are artifacts, not facts. Fix: modes and
+entropy for nominal/ordinal; means only from interval up.
+
+**70.** a) Gained: two simple types cover everything,
+visibly ([CSV](#glossary)). Lost: ordinal gap-sizes are
+treated as meaningful when they may not be.
+b) The proportionate answer: the compromise is explicit,
+common, and empirically mild here (years behave
+near-interval); the cost of full scale-correctness is a
+type system nobody audits. Consequence of the reviewer's
+absolutism: rejecting workable simplicity without
+measuring the harm. Fix: acknowledge, cite the
+convention, show a robustness check.
+**72.** a) Unnormalized, the widest-range column IS the
+distance; everything else becomes noise.
+b) Mistake: raw units mixed. Cost: weight (thousands)
+drowns mpg (tens) — "similarity" is just weight. Fix:
+normalize each column to a common 0..1 scale first.
+
+**74.** a) Unknown vs unknown = maximum distance; unknown
+vs known = assume the far end. Philosophy: pessimism
+degrades gracefully; optimism fails silently.
+b) Mistake: mean-imputation optimism. Cost: 40%-missing
+rows all sit at the centroid — artificial tightness,
+confident clusters made of ignorance. Fix: pessimistic
+distance rules (or at minimum, uncertainty flagged, not
+averaged away).
+
+**75.** a) x columns only; goals must never enter
+similarity.
+b) Mistake: goal leakage into clustering. Cost: clusters
+"predict" goals because goals built them — circular
+insight that evaporates on new unlabeled rows. Fix: keep
+the x/y wall; the header's roles exist to enforce it.
+
+**78.** a) Normalize each goal, measure distance to the
+all-goals-perfect corner; 0 = heaven.
+b) Mistake: hand-tuned weights with no semantics. Cost:
+endless argument (0.6 vs 0.7 decides nothing principled);
+results change with the mood of the meeting. Fix: D2H —
+geometry replaces weight-haggling; arguments move to the
+goals themselves, where they belong.
+
+**80.** a) The header's `+`/`-` marks plus normalization —
+direction-of-good was already encoded.
+b) Mistake: buying human ranking that the schema already
+provides. Cost: three analyst-weeks and inconsistent
+judgments versus one disty sort. Fix: encode goals once
+in the header; spend humans on checking the top of the
+ranking, not producing it.
+
+**83.** a) Larger p makes big deviations dominate; the
+limit is Chebyshev — only the worst goal counts.
+b) Implicit choice: small p (averaging); needed: large p /
+Chebyshev so one catastrophic violation cannot hide.
+Cost: a "great average" config that fails the safety
+goal. Fix: match p to the question — worst-case goals
+need worst-case aggregation.
+
+**86.** a) There is none: the data is the model; cost is
+paid at query time.
+b) Mistake: "no training budget" rejected the method with
+NO training step, for one with a weekly retrain. Cost:
+exactly the spend they feared, recurring. Fix: evaluate
+methods on their actual cost profile (train vs query),
+not their category's reputation.
+
+**88.** a) Because self-distance is 0: "nearest" becomes a
+mirror and every neighborhood question degenerates.
+b) Mistake: self-matching. Cost: all anomaly scores are 0
+— the detector is structurally blind, and "no anomalies"
+is announced. Fix: exclude identity from neighbor queries
+(lull parks self past max distance).
+
+**90.** a) The best observed (win=100) and the median
+(win=0) — every result is read against the data's own
+spread.
+b) Mistake: an unanchored number. Cost: 0.41 might be
+brilliant or might be one noise-width from doing nothing
+(average 0.43 says: the latter). Fix: always print the
+baseline row; report win, not raw disty.
+
+**93.** a) ZIT duels two rows (robust, pairwise, no
+scale); D2H scores one row (cheap, total order, sortable).
+b) Mistake: pairwise machinery for a sorting job. Cost:
+O(n^2) duels — billions of comparisons that one O(n)
+scoring pass replaces. Fix: scalarize to sort; duel when
+selecting between two specific candidates (GA
+tournaments).
+
+**95.** a) So one view = one consistent metric; every
+distance it ever reports is comparable.
+b) Mistake: changing the metric mid-experiment. Cost:
+first-half and second-half distances live in different
+spaces; their comparison is meaningless and looks fine.
+Fix: bake parameters at creation; new metric = new view =
+new experiment.
+
+**97.** a) like/pdf: "how common is this value?";
+norm/cdf: "what fraction lies below it?"
+b) 0.93 said: 93% of weights sit below this one — a rank,
+not a probability of anything. Cost: "93% likely" invents
+a likelihood claim the number never made. Fix: use the
+right view for the question; report cdf as percentile.
+
+**99.** a) It multiplies the whole product by zero — one
+absence erases all other evidence.
+b) Mistake: unsmoothed frequencies. Cost: a single novel
+word grants spam immunity — the fifty real signals are
+multiplied by 0. Fix: m-estimate/Laplace smoothing — no
+count is ever exactly zero.
+
+**101.** a) Products of many <1 numbers underflow to 0;
+sums of logs do not.
+b) Mistake: diagnosing underflow as a data problem. Cost:
+more data makes MORE columns of small factors — the zeros
+stay; effort burned on the wrong layer. Fix: log space.
+(More data fixes statistics, not arithmetic.)
+
+**103.** a) Leakage: letting the answer (or anything
+derived from it) into the question.
+b) Mistake: klass included in evidence. Cost: 100%
+accuracy in the lab, useless in production where the
+klass cell is exactly what's unknown. Fix: evidence from
+x only; treat suspiciously-perfect scores as leak alarms,
+not victories.
+
+**105.** a) argmax needs only ORDER; if the right class
+outscores the wrong ones, miscalibrated magnitudes don't
+matter.
+b) Mistake: judging a ranker on calibration. Cost: a
+working classifier discarded over a property it never
+claimed. Fix: evaluate on decisions (pd/pf); calibrate
+separately if probabilities are truly needed.
+
+**107.** a) Overfitting, order effects, learner
+variability.
+b) Mistake: testing on training data. Cost: 94% measures
+memorization; production performance is unknown. Fix:
+hold out unseen rows — shuffle, split, repeat
+([XVAL](#glossary)).
+
+**110.** a) "Always say no" scores 99% while catching
+nothing; demand pd (recall) and pf (false alarms).
+b) Mistake: accuracy on imbalanced data. Cost: a detector
+that detects nothing gets praised and shipped. Fix:
+per-class pd/pf; accuracy never decides rare-event
+quality.
+
+**112.** a) Assign rows to nearest centroid; recompute
+centroids as cluster mids; repeat.
+b) Mistakes: unscaled data (one column owns the
+distance), one run (seed luck), arbitrary k, no
+stability check. Cost: "segments" that are artifacts of
+units and chance, shipped to product. Fix: normalize;
+multiple seeded runs; inspect stability and per-cluster
+summaries before believing.
+
+**114.** a) Both steps provably reduce (or hold) the
+within-cluster error — it is coordinate descent.
+b) Mistake: "stochastic noise" excuse for a monotonicity
+violation. Cost: a real bug (distance/assignment
+mismatch, centroid error) ships under a folk theory. Fix:
+treat invariant violations as bugs, full stop; the
+algorithm's math says this cannot wiggle.
+
+**117.** a) Random seeds can land adjacent — two centroids
+splitting one true cluster while another goes unserved.
+b) Mistake: one run per method ([SEED](#glossary),
+[TIER](#glossary)). Cost: the conclusion is a coin flip
+formalized. Fix: many seeds per method, compare the two
+DISTRIBUTIONS.
+
+**119.** a) Per-cluster centroids, sizes, spreads, and
+goal summaries — every Data ability, free.
+b) Mistake: clusters as bare index lists. Cost: every
+follow-up question (means? spreads? exemplars?) becomes
+new plumbing. Fix: make the cluster a first-class table
+that summarizes itself ([POLY](#glossary)).
+
+**123.** a) Predict first, score the prediction, THEN
+learn the row; every row is honest test data — no split
+needed.
+b) Mistake: learn-then-predict. Cost: each prediction is
+of a row already memorized — accuracy inflated, the free
+honest evaluation destroyed. Fix: the order IS the
+method: test, then train.
+
+**125.** a) Trades numeric precision for readability,
+speed, and noise resistance.
+b) Mistake: precision theater — six decimals nobody can
+act on, depth nobody can follow. Cost: the audience (the
+model's entire purpose, [XPLN](#glossary)) disengages.
+Fix: coarse cuts, shallow trees; precision only where a
+decision actually turns on it.
+
+**127.** a) Equal-width bins go empty under skew;
+percentile bins are populated by construction.
+b) Mistake: equal width on skewed data. Cost: one bucket
+= 9,999 people, nine = decoration; "more buckets" makes
+more empties. Fix: cut at percentiles — let the data
+place the boundaries.
+
+**129.** a) The size-weighted spread (sd or entropy) of
+the two sides' goal summaries — lower = purer.
+b) Mistake: splitting on size, not purity. Cost: big,
+uninformative leaves — the tree never asks a question
+that separates good from bad. Fix: score splits by what
+they do to the GOAL's confusion.
+
+**131.** a) It never revisits a committed split; risks a
+locally-best first cut that strands a globally better
+tree.
+b) Mistake: optimal-step => optimal-result. Cost: a false
+guarantee — greedy proves nothing global. Fix: claim what
+greedy gives (good, fast, readable), and validate the
+tree empirically.
+
+**133.** a) Leaf-size floor and no-improving-cut; small
+because the tree's product is human comprehension.
+b) Mistake: trading the product (readability) for fit,
+then buying explanation of the unreadable artifact. Cost:
+400 nodes nobody audits + a tool to apologize for them.
+Fix: keep the floor; spend accuracy points on
+comprehension ([XPLN](#glossary)).
+
+**135.** a) The summarizer: Num (sd purity) for numeric
+goals, Sym (entropy purity) for classes.
+b) Mistake: averaging class labels as numbers. Cost: a
+tree optimizing a meaningless quantity ([NOIR]
+(#glossary)) — plausible-looking, wrong, unnoticed. Fix:
+match the summarizer to the goal's type; make type
+mismatches loud.
+
+**138.** a) When the model must be audited, argued with,
+or signed off by people who didn't build it.
+b) Mistake: unauditable model in a regulated loop. Cost:
+the 2% buys an artifact that cannot answer the auditor;
+compliance risk eats the accuracy gain. Fix: interpretable
+model where stakes demand answers ([INTERP](#glossary));
+measure what the 2% actually costs.
+
+**140.** a) Interpretable: the model itself is readable.
+Explainable: a second model tells stories about the
+first.
+b) Mistake: faithfulness by assertion. Cost: the overlay
+may rationalize, not reveal — and no one can check
+without the very access it papers over. Fix: demand
+faithfulness tests, or use a model that IS its own
+explanation.
+
+**142.** a) Extrapolate beyond seen data; stay stable
+under reshuffling (near-tied cuts flip). (Also: model
+within-leaf trends.)
+b) Mistake: interpretability mistaken for generality.
+Cost: confident nonsense on an electric SUV — readable
+and wrong. Fix: interpretability tells you HOW it
+decides; only data coverage tells you WHERE it applies
+(pair with [ANOM](#glossary)-style range checks).
+
+**144.** a) Seeing, doing, imagining; everything here is
+rung one — association.
+b) Mistake: reading rung one as rung two. Cost: cylinders
+correlate with quality via design briefs; amputating
+cylinders moves the correlate, not the cause. Fix: treat
+branches as hypotheses; buy a rung-two answer with an
+intervention ([LADDER](#glossary), [ACQ](#glossary)).
+
+**146.** a) Rows let the caller fold ANY summary — means,
+modes, spreads, exemplars — and inspect actual cases.
+b) Mistake: precomputed point answers. Cost: every new
+question (uncertainty? examples?) is a feature request
+instead of a fold. Fix: return the data; let
+[POLY](#glossary) summaries answer questions as they
+arise.
+**148.** a) Pick a random row, walk to something far, then
+far from THAT: two O(n) passes find near-extreme structure
+without the O(n^2) pair scan.
+b) Mistake: exhaustive search for a question sampling
+answers. Cost: billions of distances (and a cluster bill)
+for what two passes approximate well enough. Fix: poles —
+and in general, ask whether "the exact answer" is worth
+its price ([SIMP](#glossary)).
+
+**150.** a) The A7 low-intrinsic-dimensionality bet: data
+collapses onto a few regions, so geometric structure
+correlates with goals. It fails when all dimensions
+interact and no structure exists.
+b) Mistake: blaming the method for a falsified ASSUMPTION.
+Cost: a tool discarded company-wide over one
+pathological landscape. Fix: state the bet, test the bet
+([BETS](#glossary)); on structureless tables, nothing
+beats random — that is information, not failure.
+
+**153.** a) Because structure visible in a sample is the
+structure that matters; evaluations and scans are the
+scarce resources ([SAMP](#glossary), [MFID](#glossary)).
+b) Mistake: equating exhaustiveness with soundness. Cost:
+the speed that justified the approach is gone; "rigor"
+bought nothing measurable. Fix: cap and sample; escalate
+to full scans only when a measured difference warrants.
+
+**155.** a) Independent column draws break covariance —
+columns move together in real data; leaf-local blends
+inherit that structure.
+b) Mistake: per-column sampling. Cost: chimeras (heavy
+cars with great mileage) that waste QA time and poison
+any model trained on them. Fix: generate within local
+neighborhoods ([SYNTH](#glossary)).
+
+**158.** a) Because the y cells describe a DIFFERENT
+x-point; nothing measured this new row.
+b) Mistake: reading inherited labels as outcomes. Cost: a
+"finding" about fabricated numbers — circular and
+unfalsifiable. Fix: y values of synthetic rows are either
+re-measured or clearly marked inherited; never aggregated
+as results ([SURR](#glossary)).
+
+**160.** a) The CDF position of its leaf-local
+nearest-neighbor distance, calibrated on the training
+rows' own such distances.
+b) Mistake: a raw, uncalibrated threshold transplanted
+across datasets. Cost: on tables with different density,
+0.3 over- or under-alarms arbitrarily. Fix: calibrate
+per-dataset — score positions in THAT data's distance
+distribution ([ANOM](#glossary)).
+
+**162.** a) Duplicated x-rows make the typical NN distance
+zero, so the calibration mass sits low; a dup row lands at
+0.35, the body, not 0.5.
+b) Mistake: "recentering" a CDF. Cost: outputs stop being
+percentile positions — the 0.1/0.9 alarm gates lose their
+meaning entirely. Fix: leave calibrated positions alone;
+if the shape bothers you, understand the data (dups), not
+cosmetics.
+
+**165.** a) Give all candidates a tiny budget; keep the
+best half and double their budget; repeat until one
+survives.
+b) Mistake: uniform deep evaluation. Cost: ~970 of 1,000
+hours spent on candidates that minutes had already
+condemned. Fix: triage — successive halving / Hyperband
+([MFID](#glossary)).
+
+**168.** a) Arithmetic steps (gaussian nudges, blends) are
+legal on Nums; Syms admit only re-DRAWING a value (by
+frequency).
+b) Mistake: arithmetic on a nominal code ([NOIR]
+(#glossary)). Cost: origin 2.37 — a country that does not
+exist; distance and likelihood math silently degrade.
+Fix: type-aware mutation — perturb numbers, redraw
+symbols.
+
+**170.** a) High tail: far from everything — an outlier.
+Low tail: suspiciously closer than real data ever is — a
+near-duplicate.
+b) Mistake: alarming on one tail. Cost: a collapsed
+generator (memorizing one row) passes QA while producing
+nothing new. Fix: alarm on BOTH tails; each names a
+different pathology.
+
+**171.** a) Compare scores only within one calibrated
+detector (or build detectors identically, seeded); scores
+are positions in a model's own distribution.
+b) Mistake: cross-model score comparison. Cost: a debate
+about an artifact — the two 0.x values live on different
+scales. Fix: one shared, seeded detector (or compare
+RANKINGS, not raw scores).
+
+**173.** a) Steps scaled by each column's observed spread,
+drawn inside its plausible range — neighborhoods stay on
+the data.
+b) Mistake: uniform mutation over an unbounded range.
+Cost: almost all candidates are off-manifold; surrogate
+scores there are fiction; compute is burned exploring
+nowhere. Fix: mutate within distribution ([MUT]
+(#glossary)) — sd-scaled steps, frequency draws.
+
+**175.** a) Search compares child against parent; editing
+the parent destroys the comparison and the population's
+memory.
+b) Mistake: in-place mutation. Cost: parents vanish,
+selection degenerates, diversity collapses — and the
+visible symptom (bad convergence) points at the wrong
+knob. Fix: copy on mutate; treat shared rows as immutable
+([SIMP](#glossary)'s cousin: no spooky action).
+
+**178.** a) The population's own displacement encodes both
+a promising direction and a sensible scale, for free.
+b) Mistake: fixed step size. Cost: the self-scaling
+property is discarded — steps too timid early, too coarse
+late; convergence needs the hand-tuning DE was built to
+avoid. Fix: keep steps proportional to member differences
+([DE](#glossary)).
+
+**180.** a) Because its y cells were inherited from a
+parent at different x — scoring them rewards fiction.
+b) Mistake: trusting invented labels. Cost: the optimizer
+"improves" a photocopy of its parents' scores; reported
+gains never existed. Fix: score invented rows through a
+surrogate anchored to REAL measurements (nearest labeled
+row).
+
+**182.** a) Far from all labeled data — exactly the
+regions the anomaly detector flags as off-manifold.
+b) Mistake: trusting a surrogate outside its support.
+Cost: a paper config that fails in production; the
+post-mortem tunes parameters instead of adding the
+missing guard. Fix: gate surrogate trust by an
+[ANOM](#glossary)-style score; label (truly evaluate)
+before believing wilderness wins.
 
 **185.** a) Accept better always; accept worse with
-probability exp(-gap/T), where temperature T falls over the
-budget. b) Error: exponent sign flipped (d-e for a worse
-kid is positive). Consequence: exp(positive) > 1 — WORSE
-kids are always accepted, better rarely matter; the walk is
-a random stagger. Fix: the gap must enter negatively
-(better minus worse) so probability shrinks with badness.
+probability exp(-gap/T); h = evaluations spent, b = the
+budget, so T cools to zero and late search is pure greed.
+b) Mistake: pure greed, no escape mechanism, on rugged
+ground. Cost: every run reports the nearest local
+optimum — reliable mediocrity. Fix: tolerate early bad
+moves ([MH](#glossary)) or restart; ruggedness demands an
+escape hatch ([BETS](#glossary): A1 falsified).
 
-**187.** a) h = evaluations spent, b = budget; as h->b,
-T->0 and exp(gap/T) -> 0 — late-phase SA is pure greed.
-b) Error: restart no longer resets imp (the
-last-improvement marker). Consequence: after the first
-restart, h-imp stays large — the searcher restarts on
-EVERY subsequent batch, never settling. Fix: on restart,
-mark the restart point as the new last-improvement.
+**187.** a) Results must be indexed by budget: the best
+method at 10,000 evals and at 50 labels are different
+methods.
+b) Mistake: benchmark budget mismatched to practice.
+Cost: practitioners adopt a method whose advantages only
+exist at budgets they will never have. Fix: report
+winners PER budget tier; recommend by the reader's
+budget, not the lab's.
 
-**190.** a) The accept function — same mutation, same
-oracle, same budget. b) Error: bob is not an invented row —
-track snaps every kid to its nearest REAL row and stores
-that. Consequence: claiming invention misdescribes the
-result; the number is the quality of a real row the search
-FOUND. Fix: report bob as the best real row reached via
-the surrogate walk.
+**190.** a) Honesty: every reported row truly exists with
+measured y values. Cost: no credit for genuine
+interpolation — a better in-between point gets snapped
+away.
+b) Mistake: fabricated outcomes in a results table. Cost:
+a "discovery" nobody can build or verify; the table mixes
+measurement with imagination. Fix: snap to real rows (or
+truly evaluate the invented ones) before reporting.
 
-**193.** a) If your method can't beat hill-climbing (or
-random), the landscape didn't need it — baselines are the
-floor that justifies complexity ([BETS](#glossary)).
-b) Error: accept is d <= e. Consequence: plateau moves
-accepted forever — on flat regions LS drifts without
-improving, burning budget that the restart logic was meant
-to rescue; can loop between equal-energy states. Fix:
-accept strictly better only (or treat plateau acceptance as
-a deliberate, bounded policy).
+**193.** a) Because complexity must pay rent: if LS or
+random matches the fancy method, the landscape never
+needed it.
+b) Reviewer 2 asks: "where is the simple baseline?"
+Mistake: no floor. Cost: the comparison cannot show the
+method matters — maybe ANY search wins there. Fix: race
+random + LS always ([SIMP](#glossary), [BETS](#glossary));
+report when they tie the star.
 
-**195.** a) A kid's snapped disty beats the best seen so
-far across ALL evaluations. b) Error: `<=` logs ties.
-Consequence: every tie of the current best appends a
-record — lob bloats with non-improvements; race tables
-fill with noise rows. Fix: log strictly-better only.
+**195.** a) Because only improvements are recorded:
+best-so-far is monotone by construction.
+b) Mistake: plotting per-eval scores (or buggy merging)
+as "best so far". Cost: the curve's promise — monotone
+progress — is broken, so readers can't trust any point on
+it. Fix: log and plot the running minimum.
 
-**197.** a) Acceptance rule (greedy vs metropolis) and
-restarts (on/off). b) Error: n=1 per arm, no repeats, no
-test. Consequence: one seed's luck presented as a ranking —
-lecture 10 exists because this is how false SBSE claims get
-published. Fix: repeat over many seeds and compare
-DISTRIBUTIONS (tier, effect size).
+**197.** a) Acceptance isolates "does tolerating bad moves
+help?"; restarts isolate "does teleporting help?" — two
+different escape mechanisms.
+b) Mistake: n=1 per arm, no spread, no test. Cost: a coin
+flip with axes; the next seed can reverse it. Fix:
+repeat across seeds, compare distributions
+([TIER](#glossary), [EFF](#glossary)).
 
-**199.** a) Mutate everyone; select parents by tournament;
-crossover pairs to breed the next generation. b) Error:
-tournament keeps a when better(a,b) — i.e. keeps the
-INCUMBENT only testing if it beats the challenger... the
-real code asks better(b,a) and replaces. As written,
-challengers never win ties correctly and the comparison
-direction inverts selection pressure. Consequence:
-tournaments select weakly or wrongly; evolution stalls.
-Fix: replace the incumbent exactly when the challenger
-proves better.
+**199.** a) Mutate everyone; tournament-select parents;
+crossover pairs into the next generation.
+b) Mistake: calling mutation+selection "genetic". Cost:
+where crossover can't help (coupled params) it wastes
+population overhead; where it could (building blocks) the
+advantage is switched off. Either way the method-name
+misleads ([BETS](#glossary): A3 is the GA's whole bet).
 
-**201.** a) Only one generation lives at a time; the
-closure carries pop forward and discards the old one —
-1000 generations, one population of memory. b) Error: cut
-can equal #cols. Consequence: child copies mum entirely —
-crossover silently becomes cloning at that draw; mixing
-rate drops. Fix: draw the crossover point strictly inside
-the gene list (1..#cols-1).
+**201.** a) Memory of one population regardless of
+generations; the CALLER owns stopping, logging, and
+budgets.
+b) Mistake: materializing history nobody reads. Cost:
+memory scales with generations for zero analytic value.
+Fix: stream — keep the current generation; log summaries
+if history matters ([WEL](#glossary) thinking, applied to
+optimizers).
 
-**203.** a) Unused real rows set aside as the surrogate's
-reference pool; the knn better-predicate scores candidates
-against it. b) Error: no gens bound. Consequence: the
-stepper never returns nil — `for gen,pop in step` loops
-forever; track never terminates. Fix: return nothing once
-the generation budget is exhausted.
+**203.** a) Held-out real rows the GA never breeds from;
+kids are judged against them — the surrogate's honesty
+floor.
+b) Mistake: scoring against the breeding stock. Cost:
+"improvement" measures self-similarity — memorization
+wearing progress's clothes. Fix: judge candidates against
+data the search cannot touch (ref pool), the optimizer's
+[XVAL](#glossary).
 
-**205.** a) The population's own spread: b-c is large early
-(diverse pop), small late (converged pop). b) Error:
-distinctness check lost a[1]~=a[3]. Consequence: a and c
-can coincide; then a+F*(b-c) with c==a biases steps, and
-b==... degenerate triples slip through — extra duplicate
-kids, slower convergence. Fix: require all three parents
-distinct.
+**205.** a) Member differences shrink as the population
+converges — step size anneals automatically.
+b) The student hand-built what DE provides free: steps
+that start big and end small. Cost: three weeks, one
+schedule, tuned to one problem. Fix: let the population's
+spread BE the schedule ([DE](#glossary)).
 
-**208.** a) If the kid scores better than that parent —
-steady-state, greedy replacement. b) Error: the score
-cache es[i] is not updated with the kid's score.
-Consequence: future kids compare against a stale (worse)
-threshold — replacements accepted too easily; pop and es
-drift apart. Fix: update the cached score whenever the
-member is replaced.
+**208.** a) Its own parent, only if strictly better —
+greedy, local, one-on-one.
+b) Mistake: global replacement of the worst. Cost: one
+lucky lineage floods the population; diversity dies and
+search narrows to one basin. The parent-vs-kid rule
+quietly preserves niches. Fix: keep replacement local to
+the lineage.
 
-**211.** a) Because in SE each evaluation is the cost
-(builds, benchmarks, expert hours); "who improves first"
-matters as much as "who wins at infinity". b) Error: merged
-log sorted by disty, not eval. Consequence: the "timeline"
-is no longer temporal — the best-so-far filter then keeps
-only the single global best; the table loses its
-who-improved-when story. Fix: sort the merged records by
-evaluation count before filtering.
+**211.** a) Because evaluations are the cost; "who is good
+EARLY" and "who wins eventually" are different answers,
+and SE budgets usually live early.
+b) Mistake: finals-only reporting. Cost: a 100x
+efficiency difference rendered invisible — the table
+calls it a tie. Fix: plot/merge on the evaluation axis
+([RACE](#glossary)); report evals-to-target.
 
-**214.** a) The do-nothing baseline: mean y values of the
-raw table — every improvement row is read against it.
-b) Error: printing the raw invented kid's cells.
-Consequence: the table shows fabricated y values
-([SURR](#glossary) lie) instead of the snapped real row's
-measured ones. Fix: report the nearest real row that track
-actually logged.
+**214.** a) "Is this any better than the data's average
+row?" — the do-nothing baseline every improvement is read
+against.
+b) Mistake: a number with no anchor. Cost: applause for
+0.15 that might be barely better than average (or worse
+than a random row). Fix: print the baseline first; report
+distance FROM it ([SIMP](#glossary)'s reporting twin).
 
-**217.** a) a dominates b if no worse on every goal, better
-on at least one; the front is the set nothing dominates.
-b) Error: a weighted scalar sum returns ONE point and the
-front is a SET; calling one point "the front" erases every
-other trade-off. Consequence: stakeholders never see the
-menu. Fix: present the non-dominated set (or say plainly
-that a scalarizer answers a narrower question).
+**217.** a) a dominates b: no worse everywhere, better
+somewhere; the front is the undominated set; a scalarizer
+returns one point of it.
+b) Mistake: one point sold as the menu. Cost:
+stakeholders never see the trade-offs they were owed —
+the actual deliverable of multi-objective work. Fix:
+return the front (or clusters of it); scalarize only when
+one answer is explicitly wanted ([PARETO](#glossary)).
 
-**219.** a) Program trees / code, fitness = behavior on
-tests; automated program repair. b) Error: fitness counts
-only failing-tests-pass — no term protects existing
-behavior or penalizes deletion. Consequence: the
-delete-the-feature patch is optimal; APR's classic
-overfitting-to-tests failure. Fix: fitness must also
-require passing tests to keep passing (and penalize
-trivial/destructive edits).
+**219.** a) Programs/patches are evolved; fitness =
+test outcomes; the field is automated program repair. The
+classic failure: satisfying tests by destroying behavior.
+b) Mistake: fitness without behavior-preservation. Cost:
+the optimizer finds the cheapest path to green — delete
+the feature. Fix: fitness must reward passing AND
+preserve passing tests, penalizing degenerate edits
+([APR](#glossary): validation is the hard part).
 
-**220.** a) The winning method itself migrated (cheap
-warm-start sampling at small budgets, DE at larger);
-everyone had to beat random search. b) Error: one budget,
-no random floor, three datasets. Consequence: the claim is
-a bet about one landscape at one budget, untested against
-the floor that defeats fashionable methods. Fix: index
-results by budget, include random search, and report
-per-task wins and losses ([RACE](#glossary)).
+**220.** a) The winner migrated with budget (cheap
+samplers at small budgets, DE later); every winner had to
+beat random search.
+b) Mistake: one benchmark, one (inflated) budget,
+universal conclusion. Cost: the standard tool is wrong
+for most real (small-budget) projects in the company.
+Fix: index the bake-off by budget; include the random
+floor; expect the answer to be conditional
+([BETS](#glossary)).
 
-**224.** a) like(best) - like(rest): log-likelihood ratio
-of "looks like the good rows" over "looks like the rest".
-b) Error: keysort ascending (the l.gt is gone).
-Consequence: the LOWEST-scoring row is labeled each round —
-the acquirer studies what looks least promising; budget
-buys the worst rows. Fix: take the top of a descending
-sort.
+**224.** a) like(best) - like(rest): which unlabeled row
+looks most like the good half and least like the rest —
+two NB models voting.
+b) Mistake: spending the label budget in file order.
+Cost: most labels land where the model already knows the
+answer; the informative region stays dark. Fix: let the
+model nominate each next label ([ACQ](#glossary)).
 
-**228.** a) Random gave 0.191; Bayes-guided gave 0.128 —
-the acquirer steers labels toward the good corner.
-b) Error: rows not shuffled before warm start.
-Consequence: the first `start` rows in FILE ORDER seed the
-model — file sorting (by year, by class) biases everything
-after ([XVAL](#glossary)'s order effect). Fix: shuffle
-(seeded) before splitting off the warm start.
+**228.** a) Toward rows that resemble the best labeled so
+far — concentrating labels in the promising corner.
+b) Threat: order effects ([XVAL](#glossary)) — a
+year-sorted warm start biases everything downstream. The
+discipline: shuffle (seeded) before the warm start. Cost
+of skipping: an active learner expertly exploring the
+past.
 
 **233.** a) Shuffle; split train/test; actively label ~30
-train rows; tree the labels; route test rows to leaves;
-truly label only the top `check` and return the best.
-b) Error: test rows ranked by their own true disty —
-labeling the entire test half. Consequence: the budget
-story collapses (398 labels, not ~34); win=100 becomes
-trivial and dishonest. Fix: rank test rows by their LEAF's
-mean disty (model opinion), spending true labels only on
-the final `check` few.
+train rows; tree the labels; route test rows to leaves
+and truly label only the top `check` few. Headline: ~34
+labels to rank 398 rows.
+b) Mistake: secret full labeling of the test half. Cost:
+the budget claim is false — the method's entire value
+proposition evaporates under audit. Fix: the model's
+OPINION (leaf means) ranks the test rows; true labels
+only for the final handful.
 
 [contents](#contents)
 
@@ -4903,6 +4874,8 @@ preprint, or encyclopedia pages.
 - Gigerenzer 2008, *Why Heuristics Work*, Perspectives on
   Psychological Science.
   https://doi.org/10.1111/j.1745-6916.2008.00058.x
+- Hansson, *The Rails Doctrine* (convention over
+  configuration). https://rubyonrails.org/doctrine
 - Harman & Jones 2001, *Search-Based Software Engineering*,
   Information & Software Technology.
   https://doi.org/10.1016/S0950-5849(01)00189-3
@@ -4912,6 +4885,9 @@ preprint, or encyclopedia pages.
 - Holte 1993, *Very Simple Classification Rules Perform
   Well on Most Commonly Used Datasets*, Machine Learning.
   https://doi.org/10.1023/A:1022631118932
+- Hunt & Thomas 1999, *The Pragmatic Programmer* (DRY /
+  single source of truth).
+  https://scholar.google.com/scholar?q=Hunt+Thomas+pragmatic+programmer+1999
 - Hutter, Hoos & Leyton-Brown 2011, *Sequential Model-Based
   Optimization (SMAC)*, LION.
   https://doi.org/10.1007/978-3-642-25566-3_40
@@ -4958,6 +4934,8 @@ preprint, or encyclopedia pages.
 - Shannon 1948, *A Mathematical Theory of Communication*,
   Bell System Technical Journal.
   https://doi.org/10.1002/j.1538-7305.1948.tb01338.x
+- Shore 2004, *Fail Fast*, IEEE Software.
+  https://doi.org/10.1109/MS.2004.1331296
 - Stevens 1946, *On the Theory of Scales of Measurement*,
   Science. https://doi.org/10.1126/science.103.2684.677
 - Stone 1974, *Cross-Validatory Choice and Assessment of
