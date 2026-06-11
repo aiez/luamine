@@ -21,6 +21,7 @@ lua lapps.lua --all
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
 - [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
 - [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls, sample, anomaly)
+- [tut.md](#file-tut-md) — ten-lecture REPL tutorial (249 worked prompts, glossary, Lua appendix)
 - [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, lull_acq targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
 
