@@ -24,6 +24,21 @@ local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m,the = {},{}
 m.the = the
 local abs,floor,log = math.abs, math.floor, math.log
+
+-- portable Park-Miller PRNG: seeded runs match across
+-- languages (twin: lib.py). Replaces Lua's stock RNG.
+local Seed = 1
+-- set the random seed (any integer)
+function m.srand(n)
+  Seed = (n or 1) % 2147483647
+  if Seed == 0 then Seed = 1 end end
+-- rand() -> float in [0,1); rand(n) -> integer in 1..n
+function m.rand(n,    r)
+  Seed = (16807 * Seed) % 2147483647
+  r = Seed / 2147483647
+  return n and floor(r * n) + 1 or r end
+math.random, math.randomseed = m.rand, m.srand
+
 local max,rand,seed = math.max, math.random, math.randomseed
 
 -- ## list
@@ -83,12 +98,13 @@ function m.shuffle(t,    j)
   for i=#t,2,-1 do j=rand(i); t[i],t[j] = t[j],t[i] end
   return t end
 
--- weighted random key from dict {k=weight}
-function m.pickDict(dct,    s,r)
-  s=0; for _,v in pairs(dct) do s = s + v end
+-- weighted random key from dict; sorted keys (determinism)
+function m.pickDict(dct,    ks,s,r)
+  ks = m.sort(m.kap(dct, function(k,_) return k end))
+  s = 0; for _,k in ipairs(ks) do s = s + dct[k] end
   r = s * rand()
-  for k,v in pairs(dct) do
-    r = r - v; if r <= 0 then return k end end end
+  for _,k in ipairs(ks) do
+    r = r - dct[k]; if r <= 0 then return k end end end
 
 -- index of min-by-fn item (cmp=m.gt for max)
 function m.argmin(t,fn,cmp,    best,bv,v)
@@ -125,9 +141,12 @@ function m.welfords(xs,    n,mu,m2)
   for _,v in ipairs(xs) do n,mu,m2=m.welford(v,n,mu,m2) end
   return mu, m.sd(n,m2) end
 
--- highest-count key of dict
-function m.mode(t,    out,N)
-  N=-1; for k,n in pairs(t) do if n>N then out,N=k,n end end
+-- highest-count key of dict; sorted scan (stable ties)
+function m.mode(t,    ks,out,N)
+  ks = m.sort(m.kap(t, function(k,_) return k end))
+  N = -1
+  for _,k in ipairs(ks) do
+    if t[k] > N then out,N = k,t[k] end end
   return out end
 
 -- shannon entropy (bits) of dict counts
@@ -208,7 +227,9 @@ function Confuse.add(i,want,got)
 -- per-klass {tn,fn,fp,tp,acc,pred,pf,pd,...}
 function Confuse.scores(i,    out,tn,fn,fp,tp,n)
   out = {}
-  for klass in pairs(i.klasses) do
+  for _,klass in ipairs(
+      m.sort(m.kap(i.klasses,
+                   function(k,_) return k end))) do
     tn,fn,fp,tp = 0,0,0,0
     for want,gots in pairs(i.t) do
       for got,cnt in pairs(gots) do

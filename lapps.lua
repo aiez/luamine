@@ -120,8 +120,9 @@ function m.classify(data,wait,    h,cf,nKl,want,best,bs,s)
     want = row[data.cols.klass.at]
     if i >= wait and nKl > 0 then
       best, bs = nil, -huge
-      for klass,d in pairs(h) do
-        s = lull.likes(d, row, #data.rows, nKl)
+      for _,klass in ipairs(
+          l.sort(l.kap(h, function(k,_) return k end))) do
+        s = lull.likes(h[klass], row, #data.rows, nKl)
         if s > bs then bs, best = s, klass end end
       cf:add(want, best) end
     if not h[want] then h[want] = data:clone(); nKl = nKl+1 end

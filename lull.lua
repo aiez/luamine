@@ -29,11 +29,11 @@ local help = [[
 ]]
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m = {}
+local l = require"lib"
+local the = l.the
 local floor,exp,abs,log = math.floor,math.exp,math.abs,math.log
 local sqrt,pi,huge = math.sqrt, math.pi, math.huge
 local min,max,rand = math.min, math.max, math.random
-local l = require"lib"
-local the = l.the
 
 local Cut = {}
 -- cut op: equality
@@ -67,7 +67,9 @@ function Sym.cuts(i,rows,    seen,cuts,x)
   seen,cuts = {},{}
   for _,r in ipairs(rows) do
     x = r[i.at]; if x~="?" then seen[x]=true end end
-  for v in pairs(seen) do l.push(cuts, cut(i,eq,v,"==","~=")) end
+  seen = l.sort(l.kap(seen, function(k,_) return k end))
+  for _,v in ipairs(seen) do
+    l.push(cuts, cut(i,eq,v,"==","~=")) end
   return cuts end
 
 -- ## Num
@@ -210,7 +212,7 @@ function m.disty(cols,row,  p,    d,n)
 -- Zitzler continuous domination: a betters b?
 function m.better(data,row1,row2,    s1,s2,n,w,a,b)
   s1, s2, n = 0, 0, #data.cols.y
-  for _,col in pairs(data.cols.y) do
+  for _,col in ipairs(data.cols.y) do
     a, b = col:norm(row1[col.at]), col:norm(row2[col.at])
     w    = col.goal==1 and 1 or -1
     s1   = s1 - exp(w * (a - b) / n)
