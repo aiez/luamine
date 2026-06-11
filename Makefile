@@ -51,7 +51,8 @@ DATA ?= auto.csv             # for cv-syms, cv-nums
 M    ?= 5                    # for cv-syms, cv-nums
 N    ?= 5                    # for cv-syms, cv-nums
 SEED ?= 1                    # for cv-syms, cv-nums
-LU   ?= $(HOME)/gits/moot/optimize/misc # for ~/tmp/ltree_%.txt
+MOOT ?= $(HOME)/gits/moot    # data repo root; env MOOT overrides
+LU   ?= $(MOOT)/optimize/misc # for ~/tmp/ltree_%.txt
 
 define XVAL_AWK
 NR==1 { header=$$0; next }
@@ -93,7 +94,7 @@ $(HOME)/tmp/ltree_%.txt: $(strip $(LU))/%.csv ## cv-nums on LU/%.csv -> ~/tmp
 	@$(MAKE) -s cv-nums DATA=$< > $@ 2>&1
 	@echo "wrote $@"
 
-CSVS = ls $(HOME)/gits/moot/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
+CSVS = ls $(MOOT)/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
 
 ~/tmp/lull_acq.log: ## run --acq on all moot/optimize csvs
 	@mkdir -p ~/tmp
