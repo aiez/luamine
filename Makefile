@@ -139,3 +139,7 @@ sequences are "[[" Comment "]]","--" Comment,C-string end sequences
 end style
 endef
 export LUASSH
+
+%.html: %.md ## render md -> standalone html via pandoc
+	pandoc $< -f gfm -s --toc --toc-depth=2 \
+	  --metadata title="$*" -o $@
