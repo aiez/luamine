@@ -18,15 +18,16 @@ lua lapps.lua --all
 
 <a href="http://tiny.cc/luamine"><img width="150" align="right" alt="qr" src="https://tiny.cc/tiny/qr-image/tiny.cc~luamine~l~150.png"></a>
 
-### Files
-- [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
-- [luamine.lua](#file-luamine-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
-- [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls, sample, anomaly)
-- [tut.md](#file-tut-md) — ten-lecture REPL tutorial (307 worked prompts, glossary, Lua appendix)
-- [tut.html](#file-tut-html) — same tutorial, styled + self-contained; download and open (rebuild: `make tut.html`)
-- [luamine-2.0.0-1.rockspec](#file-luamine-2-0-0-1-rockspec) — luarocks package (modules lib, luamine, lapps)
-- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, acq targets
-- [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
+**Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
+
+**Files:** [lib.lua](#file-lib-lua) | [luamine.lua](#file-luamine-lua) | [lapps.lua](#file-lapps-lua) | [tut.md](#file-tut-md) | [tut.html](#file-tut-html) | [luamine-2.0.0-1.rockspec](#file-luamine-2-0-0-1-rockspec) | [Makefile](#file-makefile) | [style.md](#file-style-md)
+
+lib.lua = generic helpers (list, stats, csv, cli, o);
+luamine.lua = AI primitives (Num, Sym, Cols, dist, tree, like,
+pick, extrapolate); lapps.lua = apps (kmeans, classify, acquire,
+bob, ga, de, sa, ls, sample, anomaly); tut.md/tut.html =
+ten-lecture REPL tutorial (307 worked prompts; rebuild html:
+`make tut.html`); style.md = read-fast cheat sheet.
 
 ## NAME
 
