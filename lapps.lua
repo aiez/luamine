@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- style: tiny.cc/lull#file-style-md
+-- style: tiny.cc/luamine#file-style-md
 local help = [[
 # Apps: cluster, classify, acquire, bob, ga, de, sa, ls, race
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
@@ -40,12 +40,12 @@ local help = [[
 local b4={}; for k,_ in pairs(_G) do b4[k]=k end
 local m    = {}
 local l    = require"lib"
-local lull = require"lull"
+local luamine = require"luamine"
 local the  = l.the
 local floor,min,max = math.floor, math.min, math.max
 local rand,huge     = math.random, math.huge
 local sqrt,exp      = math.sqrt, math.exp
-local Num, Data     = lull.Num, lull.Data
+local Num, Data     = luamine.Num, luamine.Data
 
 -- ## helpers
 -- Data from CSV if file exists, else nil
@@ -82,11 +82,11 @@ function m.kmeans(data,k,iter,cents,    out,errs,err)
     out = l.map(cents, function() return data:clone() end)
     for _,r in ipairs(data.rows) do
       out[l.argmin(cents, function(c)
-        return lull.distx(data.cols,c,r,the.p) end)]:add(r) end
+        return luamine.distx(data.cols,c,r,the.p) end)]:add(r) end
     err = 0
     for j,kid in ipairs(out) do
       for _,r in ipairs(kid.rows) do
-        err = err + lull.distx(data.cols,cents[j],r,the.p) end
+        err = err + luamine.distx(data.cols,cents[j],r,the.p) end
     end
     errs[1+#errs] = err / #data.rows
     cents = {}
@@ -105,7 +105,7 @@ function m.kpp(data,k,few,    rows,out,t,ws,d,mn)
     for j=1,#t do
       mn = huge
       for _,c in ipairs(out) do
-        d = lull.distx(data.cols, t[j], c, the.p)
+        d = luamine.distx(data.cols, t[j], c, the.p)
         if d*d < mn then mn = d*d end end
       ws[j] = mn end
     out[1+#out] = t[l.pickDict(ws)] end
@@ -122,7 +122,7 @@ function m.classify(data,wait,    h,cf,nKl,want,best,bs,s)
       best, bs = nil, -huge
       for _,klass in ipairs(
           l.sort(l.kap(h, function(k,_) return k end))) do
-        s = lull.likes(h[klass], row, #data.rows, nKl)
+        s = luamine.likes(h[klass], row, #data.rows, nKl)
         if s > bs then bs, best = s, klass end end
       cf:add(want, best) end
     if not h[want] then h[want] = data:clone(); nKl = nKl+1 end
@@ -133,17 +133,17 @@ function m.classify(data,wait,    h,cf,nKl,want,best,bs,s)
 -- acquisition score: like(best) - like(rest)
 function m.acquireBayes(best,rest,row,    n)
   n = #best.rows + #rest.rows
-  return lull.likes(best,row,n,2) - lull.likes(rest,row,n,2) end
+  return luamine.likes(best,row,n,2) - luamine.likes(rest,row,n,2) end
 
 -- acquisition score: dist to rest mid - best mid
 function m.acquireCentroid(data,best,rest,row)
-  return lull.distx(data.cols,row,rest.cols:mid(),the.p)
-       - lull.distx(data.cols,row,best.cols:mid(),the.p) end
+  return luamine.distx(data.cols,row,rest.cols:mid(),the.p)
+       - luamine.distx(data.cols,row,best.cols:mid(),the.p) end
 
 -- rows sorted ascending by disty (best first)
 local function byDisty(data,rs)
   return l.keysort(rs,
-    function(r) return lull.disty(data.cols,r,the.p) end) end
+    function(r) return luamine.disty(data.cols,r,the.p) end) end
 
 -- label first start rows; split best/rest by sqrt
 local function warmStart(data,rows,start,    lab,sorted,cap)
@@ -197,7 +197,7 @@ function m.sample(data,N,    tree,leafs,out,leaf,rs)
     leaf = leafs[rand(#leafs)]
     if #leaf.rows >= 3 then
       rs = l.anys(leaf.rows, 3)
-      out[1+#out] = lull.extrapolate(
+      out[1+#out] = luamine.extrapolate(
         data.cols.x, rs[1], rs[2], rs[3], the.F) end end
   return out end
 
@@ -207,9 +207,9 @@ function m.anomalyDetector(data,    tree,dn,d1)
   tree = data:ftree()
   dn   = Num.new()
   d1   = function(row,    leaf,nn)
-    leaf = lull.relevant(tree, row)
-    nn   = lull.near(data.cols, row, leaf, the.p)[1]
-    return nn and lull.distx(data.cols,row,nn,the.p) or huge end
+    leaf = luamine.relevant(tree, row)
+    nn   = luamine.near(data.cols, row, leaf, the.p)[1]
+    return nn and luamine.distx(data.cols,row,nn,the.p) or huge end
   for _,row in ipairs(data.rows) do dn:add(d1(row)) end
   return function(row) return dn:norm(d1(row)) end end
 
@@ -227,8 +227,8 @@ function m.bob(data,score,
   lab   = m.acquire(data:clone(trH), score)
   tree  = lab:tree()
   sorted = l.keysort(teH, function(r)
-    return lull.mu_disty(
-      lab.cols, lull.relevant(tree,r), the.p) end)
+    return luamine.mu_disty(
+      lab.cols, luamine.relevant(tree,r), the.p) end)
   best = l.keysort(l.slice(sorted, 1, the.check), d.y)[1]
   return best, d end
 
@@ -237,19 +237,19 @@ function m.bob(data,score,
 local function defaultOracle(data,    ref)
   ref = data.rows
   return function(r)
-    return lull.disty(data.cols,
-      lull.near(data.cols, r, ref, the.p)[1], the.p) end end
+    return luamine.disty(data.cols,
+      luamine.near(data.cols, r, ref, the.p)[1], the.p) end end
 
 -- predicate: direct Zitzler compare (ignores ref)
 function m.betters(data)
-  return function(a,b,_) return lull.better(data,a,b) end end
+  return function(a,b,_) return luamine.better(data,a,b) end end
 
 -- predicate: snap a,b to nearest in ref, compare
 function m.knn(data)
   return function(a,b,ref)
-    return lull.better(data,
-      lull.near(data.cols,a,ref,the.p)[1],
-      lull.near(data.cols,b,ref,the.p)[1]) end end
+    return luamine.better(data,
+      luamine.near(data.cols,a,ref,the.p)[1],
+      luamine.near(data.cols,b,ref,the.p)[1]) end end
 
 -- ## ga
 -- GA stepper: mutate, tournament select, crossover;
@@ -258,7 +258,7 @@ function m.ga(data, better,
               mutate,selects,good,crossOver,pop,ref,gen)
   better= better or m.betters(data)
   mutate= function(row)
-    return lull.picks(data, row,
+    return luamine.picks(data, row,
       max(1, floor(the.mut*(#data.cols.x)))) end
   selects= function(t,    u)
     u={}; for _=1,#t do u[1+#u]=good(t) end; return u end
@@ -299,8 +299,8 @@ function m.track(name, step, cols, rows,
     for _,kid in ipairs(kids) do
       h = h + 1
       if h-mark >= the.dot then mark=h; l.say(name:sub(1,1)) end
-      nbr = lull.near(cols, kid, rows, the.p)[1]
-      d   = lull.disty(cols, nbr, the.p)
+      nbr = luamine.near(cols, kid, rows, the.p)[1]
+      d   = luamine.disty(cols, nbr, the.p)
       if d < bd then
         bd, bob = d, nbr
         lob[1+#lob] = {who=name, eval=h, gen=gen,
@@ -326,7 +326,7 @@ function m.report(data, lob,    ys,rows,row,dists,mu)
   rows = {{"who","eval","gen","disty"}}
   for _,c in ipairs(ys) do rows[1][1+#rows[1]] = c.txt end
   mu = {}; for _,c in ipairs(ys) do mu[c.at] = c.mu end
-  row = {"average","-","-",l.o(lull.disty(data.cols,mu,the.p))}
+  row = {"average","-","-",l.o(luamine.disty(data.cols,mu,the.p))}
   for _,c in ipairs(ys) do row[1+#row] = l.o(c.mu) end
   rows[1+#rows] = row
   dists = {}
@@ -351,7 +351,7 @@ function m.de(data,oracle,    y,pop,es,gen)
     for i=1,#pop do
       repeat a = l.anys(pop,3)
       until a[1]~=a[2] and a[1]~=a[3] and a[2]~=a[3]
-      kid = lull.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
+      kid = luamine.extrapolate(data.cols.x, a[1],a[2],a[3], the.F)
       d = y(kid); kids[1+#kids] = kid
       if d < es[i] then pop[i],es[i] = kid,d end end
     return gen, kids end end
@@ -384,7 +384,7 @@ function m.oneplus1(data,mutate,accept,oracle,budget,restart,
 function m.sa(data,oracle,budget,restart,    n)
   n = max(1, floor(the.mut * #data.cols.x))
   return m.oneplus1(data,
-    function(s) return { lull.picks(data, s, n) } end,
+    function(s) return { luamine.picks(data, s, n) } end,
     function(e,d,h,b)
       return d < e
           or rand() < exp((e-d) / (1 - h/b + 1E-32)) end,
@@ -398,7 +398,7 @@ function m.ls(data,oracle,budget,restart,    p,tries)
       out, c = {}, data.cols.x[rand(#data.cols.x)]
       reps = (rand() < p) and tries or 1
       for _=1,reps do
-        kid = l.copy(s); kid[c.at] = lull.pick(c, kid[c.at])
+        kid = l.copy(s); kid[c.at] = luamine.pick(c, kid[c.at])
         out[1+#out] = kid end
       return out end,
     function(e,d) return d < e end,
@@ -490,7 +490,7 @@ eg["--acq"] = function(    data,win,dy,best,d,ok,err)
     for _=1,the.repeats do
       best, d = m.bob(data)
       win:add(d.win(best))
-      dy:add(lull.disty(data.cols, best, the.p)) end
+      dy:add(luamine.disty(data.cols, best, the.p)) end
     print(string.format("%4.0f  %.4f  %s",
                         win.mu, dy.mu, the.train)) end)
   if not ok then print(string.format("ERR   ---     %s  # %s",

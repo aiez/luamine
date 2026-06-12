@@ -550,12 +550,12 @@ produces the SAME numbers shown here: grading is diff. Where outputs are
 tables, match the content; where they are floats, match to ten
 significant digits.</p>
 <p><strong>Setup</strong> (lecture 1 walks through this):</p>
-<pre><code>git clone http://tiny.cc/lull lull
+<pre><code>git clone http://tiny.cc/luamine luamine
 git clone http://github.com/timm/moot ~/gits/moot
-cd lull &amp;&amp; lua -i</code></pre>
-<p>Source files: <a href="http://tiny.cc/lull#file-lib-lua">lib.lua</a>
-(helpers), <a href="http://tiny.cc/lull#file-lull-lua">lull.lua</a> (AI
-primitives), <a href="http://tiny.cc/lull#file-lapps-lua">lapps.lua</a>
+cd luamine &amp;&amp; lua -i</code></pre>
+<p>Source files: <a href="http://tiny.cc/luamine#file-lib-lua">lib.lua</a>
+(helpers), <a href="http://tiny.cc/luamine#file-luamine-lua">luamine.lua</a> (AI
+primitives), <a href="http://tiny.cc/luamine#file-lapps-lua">lapps.lua</a>
 (applications) — each a few hundred lines. Words in SMALL CAPS like <a
 href="#glossary">ACQ</a> are defined in the <a
 href="#glossary">glossary</a>, cited in full in the <a
@@ -670,15 +670,15 @@ prompt.</p>
 <p><a name="l1"></a></p>
 <h1 id="lecture-1-getting-started">Lecture 1: Getting Started</h1>
 <p>The only way to learn a new code base is to run it. This lecture gets
-you to a working REPL with the lull code loaded, shows you where all the
+you to a working REPL with the luamine code loaded, shows you where all the
 configuration lives, and reads your first data file. Everything else in
 this course builds on these mechanics, so do not skip them. We are not
 trying to be complete here; we want you running real code in the first
 ten minutes.</p>
 <p>You need three things: Lua 5.x, this repo, and the data repo.</p>
-<pre><code>git clone http://tiny.cc/lull lull
+<pre><code>git clone http://tiny.cc/luamine luamine
 git clone http://github.com/timm/moot ~/gits/moot
-cd lull</code></pre>
+cd luamine</code></pre>
 <p><strong>Where this bites.</strong> A real product-line table in
 tonight's data repo (SS-X) has 86,000 rows of configurations over 88
 options. One open-source database exposes more option combinations than
@@ -732,17 +732,17 @@ keep not noticing. Holte 1993 (1R); Fu &amp; Menzies 2017; Rudin
 that is secretly multi-objective search. What are its x columns and its
 y columns?</p>
 <h2 id="11-hello-repl">1.1 Hello, REPL</h2>
-<p>Start Lua interactively from the lull directory and load the three
+<p>Start Lua interactively from the luamine directory and load the three
 source files. By convention we bind them to one-letter names:
 <code>l</code> for the generic library, <code>m</code> for the AI
 primitives, <code>a</code> for the applications.</p>
 <pre><code>lua -i</code></pre>
 <pre><code>[1]&gt; l = require&quot;lib&quot;
-[2]&gt; m = require&quot;lull&quot;
+[2]&gt; m = require&quot;luamine&quot;
 [3]&gt; a = require&quot;lapps&quot;
 [4]&gt; print(_VERSION)
 Lua 5.5</code></pre>
-<p>If <code>require"lib"</code> fails, you are not in the lull
+<p>If <code>require"lib"</code> fails, you are not in the luamine
 directory. Fix that before reading on.</p>
 <p><strong>Check:</strong> what does <code>require</code> return? (Hint:
 each file ends with <code>return m</code>.)</p>
@@ -759,7 +759,7 @@ $MOOT/optimize/misc/auto93.csv
 [7]&gt; l.the.seed
 1</code></pre>
 <p><code>l.o</code> is the pretty-printer; we will use it constantly.
-Note that loading lull and lapps added their options (<code>bins</code>,
+Note that loading luamine and lapps added their options (<code>bins</code>,
 <code>np</code>, ...) to the same table: one config, shared
 everywhere.</p>
 <blockquote>
@@ -869,14 +869,14 @@ first question is now: what was the seed?</p>
 <blockquote>
 <p><strong>SEED — seeded randomness.</strong> Stochastic algorithms must
 be rerunnable: seed the generator, record the seed, vary it deliberately
-(and only deliberately). lull reseeds before every test action so each
+(and only deliberately). luamine reseeds before every test action so each
 runs independent of the others.</p>
 </blockquote>
-<p><strong>Check:</strong> why does <code>lua lull.lua --all</code>
+<p><strong>Check:</strong> why does <code>lua luamine.lua --all</code>
 reseed before every test, rather than once at startup?</p>
 <p>One final discipline runs at every exit. In Lua, any variable not
 declared <code>local</code> silently becomes global — shared state
-leaking across files. So lull snapshots the globals at startup
+leaking across files. So luamine snapshots the globals at startup
 (<code>b4</code>) and, after main, prints <code>rogue?</code> for
 anything new. Hygiene, enforced by the runtime, every run.</p>
 <blockquote>
@@ -891,7 +891,7 @@ survives; one checked by code review decays. See <code>b4</code> and
 statistics, tables, distance. Worth doing properly, but you signed up
 for AI. So here is where this road goes, run from your shell right now,
 zero understanding required:</p>
-<pre><code>$ lua lull.lua --tree
+<pre><code>$ lua luamine.lua --tree
     n     Lbs-   Acc+   Mpg+  disty  tree                
    32  2906.16  15.83  26.25   0.53  .                   
    16  2233.31  17.34  33.75   0.34  Volume &lt;= 120       
@@ -1134,7 +1134,7 @@ mu, sd?</li>
 <h1 id="lecture-3-summaries--num-sym-data">Lecture 3: Summaries — Num,
 Sym, Data</h1>
 <p>A learner does not need your data; it needs a summary of your data.
-lull has exactly two summary types: <code>Num</code> for numbers,
+luamine has exactly two summary types: <code>Num</code> for numbers,
 <code>Sym</code> for symbols. Everything bigger — columns, tables, whole
 models — is built by composing them. By the end of this lecture, one
 line of code loads a 398-row CSV into a fully summarized table.</p>
@@ -1230,7 +1230,7 @@ Naming did everything.</p>
 <blockquote>
 <p><strong>COC — convention over configuration.</strong> Encode the
 common decisions in naming conventions and defaults; demand explicit
-configuration only for the unusual. lull needs zero schema declarations
+configuration only for the unusual. luamine needs zero schema declarations
 for any of MOOT's 124 tables. The cost — conventions must be learned —
 is paid once; configuration is paid per table. Rails doctrine
 (Hansson).</p>
@@ -1275,7 +1275,7 @@ meet into four scales: Nominal (names; only == is meaningful), Ordinal
 true zero: temperature in C), Ratio (true zero: weight, time). The NOIR
 hierarchy decides which math is legal: modes and entropy for nominal;
 medians and ranks for ordinal; means and sds only from interval up.</p>
-<p>lull's deliberate simplification: everything collapses to Sym
+<p>luamine's deliberate simplification: everything collapses to Sym
 (nominal) or Num (interval/ratio), with ordinal data treated as numeric
 when it is digits and nominal otherwise. That is a modeling choice, not
 a law — and it is exactly the kind of choice the <a
@@ -1293,7 +1293,7 @@ Ratio: each scale licenses some statistics and forbids others. Taking
 the mean of zip codes is not analysis. Stevens 1946.</p>
 </blockquote>
 <p><strong>Check:</strong> model-year (<code>Model</code>) in auto93 —
-which NOIR scale is it really, and what does lull treat it as? What
+which NOIR scale is it really, and what does luamine treat it as? What
 information does that lose?</p>
 <h2 id="recap-2">Recap</h2>
 <p>REPL prompts covered: 46-70. Num and Sym summarize streams (<a
@@ -1303,8 +1303,8 @@ href="#glossary">POLY</a>); Cols turns a header into schema (<a
 href="#glossary">CSV</a>); Data is rows + Cols, built in one pass; clone
 copies structure without data.</p>
 <p><strong>Coming attraction:</strong> the Num and Sym you just built
-are the entire data layer: <code>lua lull.lua --bayes</code> (lecture 5)
-and <code>lua lull.lua --tree</code> (lecture 6) run on nothing
+are the entire data layer: <code>lua luamine.lua --bayes</code> (lecture 5)
+and <code>lua luamine.lua --tree</code> (lecture 6) run on nothing
 else.</p>
 <p><strong>Exercises.</strong></p>
 <ol type="1">
@@ -1421,7 +1421,7 @@ behind great on another when p=2.</p>
 <code>the.p=2</code> it is Euclidean distance to heaven; raise p and
 large deviations dominate, until at p=infinity only the WORST goal
 matters — that limit is the Chebyshev function used by MOEA/D and by
-lull's Python sibling ezr. Same code, one knob: how much may strength on
+luamine's Python sibling ezr. Same code, one knob: how much may strength on
 one goal pay for weakness on another?</p>
 <p><strong>Check:</strong> would <code>dy</code> change if
 <code>Acc+</code> were renamed <code>AccX</code>? Where exactly in the
@@ -1486,7 +1486,7 @@ z-score    (v-mu)/sd          unbounded; a distance built
 sigmoid    squash z through   bounded AND outlier-
            1/(1+e^-1.7z)      resistant; the 1.7 makes
                               it track the gaussian CDF</code></pre>
-<p>So lull's norm is "z-score, then make it bounded": the worst of a
+<p>So luamine's norm is "z-score, then make it bounded": the worst of a
 column's influence on <code>[81]</code>-style distances is capped, no
 matter how broken one cell is. The +-3 clamp inside norm is the same
 instinct one more time.</p>
@@ -2309,7 +2309,7 @@ compare.</p>
 <p>SA's accept rule is the Metropolis criterion (1953): take a worse
 move with probability exp((e-d)/T) — e the current score, d the
 candidate's, T the temperature. Early, T is high and the walker bounds
-across valleys; late, T -&gt; 0 and it commits. lull's schedule is
+across valleys; late, T -&gt; 0 and it commits. luamine's schedule is
 <code>T = 1 - h/b</code> (fraction of budget left, plus epsilon): linear
 cooling, two lines of code, no tuning. Fancier schedules exist; on small
 budgets they rarely beat linear.</p>
@@ -2325,7 +2325,7 @@ with probability exp(-delta/T), cooling T over time: early exploration,
 late exploitation, one knob. Metropolis 1953; Kirkpatrick 1983.</p>
 </blockquote>
 <p><strong>Check:</strong> at h = b/2 with e-d = -0.1 (a slightly worse
-kid), what is lull's acceptance probability? Compute from the
+kid), what is luamine's acceptance probability? Compute from the
 <code>a.sa</code> source.</p>
 <h2 id="recap-7">Recap</h2>
 <p>REPL prompts covered: 172-197. picks/extrapolate generate neighbors
@@ -2511,7 +2511,7 @@ the PARETO FRONT — the menu of defensible trade-offs. NSGA-II (Deb 2002)
 made this practical: sort the population into dominance layers, keep
 diversity along the front via crowding distance; NSGA-III and MOEA/D
 extend past ~3 goals, where domination itself goes blind (almost nothing
-dominates anything in 10-D). lull takes the scalarizing shortcut instead
+dominates anything in 10-D). luamine takes the scalarizing shortcut instead
 — <a href="#glossary">D2H</a> and <a href="#glossary">ZIT</a> collapse
 goals to one number — trading the menu for speed and simplicity on its
 small-data, few-goal problems. Know what the trade is: a scalarizer
@@ -3351,7 +3351,7 @@ overfitting</td>
 <p>Everything the 261 lecture prompts assumed about Lua, as its own
 mini-tutorial: 46 more REPL events (numbered from 1000, so lecture edits
 never renumber them), <code>[1000]</code>-<code>[1045]</code>. Run them
-in a bare <code>lua -i</code> — no lull code needed. Deeper references:
+in a bare <code>lua -i</code> — no luamine code needed. Deeper references:
 Lauer's <em>Lua 5.1 Short Reference</em> (archived:
 web.archive.org/web/2023/<a
 href="http://thomaslauer.com/download/luarefv51single.pdf">http://thomaslauer.com/download/luarefv51single.pdf</a>)
@@ -3388,9 +3388,9 @@ writing nil deletes.</p>
 [1008]&gt; t[#t+1] = 40
 [1009]&gt; table.concat(t, &quot;,&quot;)
 10,20,30,40
-[1010]&gt; d = {name=&quot;lull&quot;, n=3}
+[1010]&gt; d = {name=&quot;luamine&quot;, n=3}
 [1011]&gt; d.name
-lull
+luamine
 [1012]&gt; print(d.missing)
 nil
 [1013]&gt; for i,v in ipairs(t) do print(i, v) end
@@ -3401,13 +3401,13 @@ nil
 <p><code>t[#t+1] = v</code> is the idiomatic append — lib.lua wraps it
 as <code>l.push</code>. <code>ipairs</code> walks the array part in
 order; its sibling <code>pairs</code> walks every key but in NO
-guaranteed order, which is why lull sorts keys before printing (<a
+guaranteed order, which is why luamine sorts keys before printing (<a
 href="#glossary">SEED</a>ed runs demand deterministic output) and why
 <code>l.o</code> exists at all. <code>d.name</code> is sugar for
 <code>d["name"]</code>.</p>
 <p><strong>Check:</strong> after <code>t[2] = nil</code>, what is
 <code>#t</code>? (Careful — the answer is allowed to surprise you.
-Arrays with holes are undefined territory; lull never makes them.)</p>
+Arrays with holes are undefined territory; luamine never makes them.)</p>
 <h2 id="a3-control">A.3 Control</h2>
 <p><code>if/then/elseif/else/end</code>, <code>while</code>,
 <code>repeat/until</code>, and two <code>for</code> forms: numeric
@@ -3426,14 +3426,14 @@ big</code></pre>
 operands, so <code>cond and a or b</code> picks a or b — with one trap:
 it breaks if <code>a</code> is false or nil. You saw it throughout the
 sources (<code>Data.tree</code>, <code>l.o</code>,
-<code>m.tabulate</code>). Also everywhere in lull:
+<code>m.tabulate</code>). Also everywhere in luamine:
 <code>x = x or default</code>.</p>
 <p><strong>Check:</strong> rewrite <code>[1017]</code> so it is correct
 even when the "then" value is <code>false</code>.</p>
 <h2 id="a4-functions-and-closures">A.4 Functions and closures</h2>
 <p>Functions are ordinary values: store them, pass them, return them. A
 function returning a function captures the enclosing locals — a closure.
-This is lull's main structuring tool: <code>l.lt(2)</code> builds
+This is luamine's main structuring tool: <code>l.lt(2)</code> builds
 comparators, <code>d:dxdy()</code> builds distance views, every
 optimizer in lapps.lua is a closure ("stepper") remembering its own
 population.</p>
@@ -3456,7 +3456,7 @@ without objects. <code>[1025]</code>: <code>...</code> is varargs;
 values, callers take what they need
 (<code>n,mu,m2 = l.welford(...)</code>), extras vanish, parentheses
 truncate to one: <code>(f())</code>.</p>
-<p>One house convention to re-read now: in the lull sources,
+<p>One house convention to re-read now: in the luamine sources,
 <code>function m.slice(t,lo,hi,    u,n)</code> — everything after the
 4-space gap is a LOCAL pre-declared in the signature, not an argument.
 Lua permits calling with fewer args (missing ones are nil), so the gap
@@ -3515,7 +3515,7 @@ system:
 <code>function m.new(mt,t) mt.__index=mt; return setmetatable(t,mt) end</code>
 — <code>[1034]</code>+<code>[1035]</code> in one line. Every Num, Sym,
 Cols, Data, Cut in the course is exactly an <code>[1037]</code>.</p>
-<p><strong>Check:</strong> in <code>Sym.cuts(i,rows)</code> (lull.lua),
+<p><strong>Check:</strong> in <code>Sym.cuts(i,rows)</code> (luamine.lua),
 which call syntax reaches it — dot or colon — and what is <code>i</code>
 there?</p>
 <h2 id="a7-errors-load-modules">A.7 Errors, load, modules</h2>
@@ -3534,21 +3534,21 @@ false   [string &quot;ok, err = pcall(function() error(&quot;boom&quot;) end)...
 false</code></pre>
 <p>(The noisy <code>[string "..."]</code> prefix in <code>[1042]</code>
 names the compiled chunk; in plain <code>lua -i</code> it reads
-<code>stdin</code>.) lull uses pcall twice, both load-bearing:
+<code>stdin</code>.) luamine uses pcall twice, both load-bearing:
 <code>l.run1</code> wraps every test so one failure cannot kill
 <code>--all</code>, and <code>--acq</code> wraps whole runs so a bad CSV
 prints one ERR line instead of crashing a batch job.</p>
 <p>Modules: a file IS a function; its final <code>return m</code> is
 what <code>require"lib"</code> hands back, cached forever after (second
 require: free). <code>require</code> searches <code>package.path</code>,
-which includes <code>./?.lua</code> — hence "run the REPL from the lull
+which includes <code>./?.lua</code> — hence "run the REPL from the luamine
 directory", lecture 1's first instruction.</p>
 <p><strong>Check:</strong> <code>l.run1</code> reseeds BEFORE each
 pcall'd test. What ordering bug does that prevent when
 <code>--all</code> runs 9 tests in sequence?</p>
 <h2 id="what-was-deliberately-skipped">What was deliberately
 skipped</h2>
-<p>Coroutines (lull never yields), goto, the C API, integer overflow
+<p>Coroutines (luamine never yields), goto, the C API, integer overflow
 rules, weak tables, <code>__newindex</code> and the other fifteen
 metamethods. You can read all three source files without them. When you
 meet one in the wild: lua.org/manual, then Lauer's two-page card.</p>
@@ -3569,10 +3569,10 @@ href="#answers">Answers</a> follow; 20 further questions (gates
 236-1045) are held back for the exam.</p>
 <p><strong>Q4</strong> — a. The course opens by disputing "nobody needs
 to read code anymore". What is the counter-claim? b. A student studies
-lull by reading an AI-generated summary of the three files, never
+luamine by reading an AI-generated summary of the three files, never
 starting a REPL. They can recite every vignette. What's the mistake, the
 cost, the fix?</p>
-<p><strong>Q5</strong> — Every lull file opens with a help string
+<p><strong>Q5</strong> — Every luamine file opens with a help string
 listing flags like <code>--seed=1</code>. a. <a
 href="#glossary">CONF</a>: where do defaults live, and what can
 therefore never drift apart? b. A project documents its settings one way
@@ -3582,13 +3582,13 @@ class="sourceCode lua"><code class="sourceCode lua"><span id="cb76-1"><a href="#
 <span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a><span class="co">-- help.txt:    &quot;--seed=1  RNG seed ...&quot;</span></span></code></pre></div>
 <p>Two files, maintained separately, currently in sync. What's the
 mistake, what will it cost, what's the fix?</p>
-<p><strong>Q6</strong> — lull derives its defaults from help text and
+<p><strong>Q6</strong> — luamine derives its defaults from help text and
 (next lecture) its schema from column headers. a. Define <a
 href="#glossary">SSOT</a>. How do CONF and CSV both instantiate it? b. A
 project documents column meanings on a wiki, maps roles in a YAML file,
 and ships headers naming neither. After a year the three disagree.
 Mistake, consequence, fix?</p>
-<p><strong>Q7</strong> — lib, lull, and lapps all read their knobs from
+<p><strong>Q7</strong> — lib, luamine, and lapps all read their knobs from
 the same <code>l.the</code>. a. Why share ONE settings table across
 files? b. A teammate adds a fourth file that keeps its own private copy
 of the settings, initialized at load time from <code>l.the</code>. Users
@@ -3622,12 +3622,12 @@ is "fail fast", and why is a loud early crash cheaper than a quiet late
 one? b. A loader returns nil on missing files "to be robust";
 downstream, an anomaly job runs happily and reports "0 anomalies" on
 data that never loaded. Mistake, consequence, fix?</p>
-<p><strong>Q18</strong> — Every lull table starts with a row of column
+<p><strong>Q18</strong> — Every luamine table starts with a row of column
 names like <code>Clndrs,Volume,...,Mpg+</code>. a. Row one is not data.
 What is it? b. A summary report says SS-A has 1,513 configurations. The
 file has 1,513 lines. What is the mistake, its consequence, and the
 fix?</p>
-<p><strong>Q21</strong> — At every exit, lull compares the global
+<p><strong>Q21</strong> — At every exit, luamine compares the global
 namespace against a startup snapshot and prints <code>rogue?</code> for
 leaks (<a href="#glossary">ROGUE</a>). a. What rule is being audited,
 and why does Lua make the audit necessary? b. A team adopts a "no global
@@ -3639,7 +3639,7 @@ true of any stochastic result you publish? b. "Our optimizer found a
 config 12% better than the default" — reported from a run where nobody
 recorded the seed, on a script that seeds from the clock. What is the
 mistake, its consequence, and the fix?</p>
-<p><strong>Q24</strong> — a. lull copies rows before sorting or
+<p><strong>Q24</strong> — a. luamine copies rows before sorting or
 mutating. What general hazard does that avoid? b. To rank cars, a
 function sorts <code>d.rows</code> in place by disty. Later, a streaming
 classifier processes "the data in arrival order" — and behaves strangely
@@ -3651,7 +3651,7 @@ car we don't need sorting machinery: loop over rows, keep the row with
 the smallest disty so far, done." True — so what's the actual argument
 for keysort here? (The "error" to find: a real cost the loop answer
 ignores when the key is expensive or reused.)</p>
-<p><strong>Q27</strong> — a. Functions-as-values: name two places lull
+<p><strong>Q27</strong> — a. Functions-as-values: name two places luamine
 passes behavior as an argument. b. A library clone offers
 <code>sortByDisty(d)</code>, <code>sortByWeight(d)</code>,
 <code>sortByMpg(d)</code>, <code>sortByAge(d)</code>... and a backlog
@@ -3664,7 +3664,7 @@ optimizer ranks 10,000 candidates by calling the true benchmark INSIDE
 the sort comparator. The team budgets for 10,000 evaluations. What is
 the mistake, its consequence, and the fix?</p>
 <p><strong>Q31</strong> — a. Slices and samples recur everywhere (<a
-href="#glossary">SAMP</a> foreshadowed). Why are most lull operations
+href="#glossary">SAMP</a> foreshadowed). Why are most luamine operations
 defined on a SUBSET of rows? b. "To be rigorous, every operation in our
 clone — cuts, poles, calibration — scans all rows, every time. No
 sampling, no caps." What is the mistake, its consequence, and the
@@ -3685,7 +3685,7 @@ without it. b. A team's "incremental" learner retrains from scratch on
 all past data after every arriving row, and they schedule bigger nightly
 hardware to cope. What is the mistake, its consequence, and the fix?</p>
 <p><strong>Q39</strong> — For symbolic columns, variance is meaningless,
-so lull substitutes an information-theory measure. a. <a
+so luamine substitutes an information-theory measure. a. <a
 href="#glossary">ENT</a>: what plays the role of "variance" for symbols,
 and what do 0 bits mean? b. A dashboard reports the "standard deviation
 of the status column" (values: pass/fail/flaky) by first mapping pass=1,
@@ -3703,7 +3703,7 @@ b. A report needs "the fraction of cars under 2,500 lbs" and the analyst
 reads the HEIGHT of the weight histogram at 2,500. What is the mistake,
 its consequence, and the fix?</p>
 <p><strong>Q47</strong> — a. A learner needs summaries, not your data.
-What three questions can every lull summary answer? b. A privacy review
+What three questions can every luamine summary answer? b. A privacy review
 halts a project: "the model ships with all training rows inside it." The
 model is a Num per column. What is the mistake, its consequence, and the
 fix?</p>
@@ -3723,12 +3723,12 @@ team's summarizer API requires a fully materialized array, so their CSV
 reader loads files whole before any statistics start. What is the
 mistake, its consequence, and the fix?</p>
 <p><strong>Q55</strong> — Column roles — input, goal, ignored — are not
-set anywhere in lull's code. a. Who decides which columns are inputs and
+set anywhere in luamine's code. a. Who decides which columns are inputs and
 which are goals — and at what moment? b. Halfway through a project, an
 analyst hand-edits the loader so column 7 "counts as a goal for this one
 experiment", leaving the header unchanged. What is the mistake, its
 consequence, and the fix?</p>
-<p><strong>Q57</strong> — lull tables maintain a running summary per
+<p><strong>Q57</strong> — luamine tables maintain a running summary per
 column as rows arrive. a. A table's centroid costs O(columns) here. Why
 — what is it read from? b. A clone computes cluster centers by
 re-scanning every member row each time a center is requested, inside
@@ -3763,7 +3763,7 @@ scales and one statistic that is legal on ratio but nonsense on nominal.
 b. A report computes the mean of zip codes and the standard deviation of
 bug-priority labels {low, med, high}, mapped to 1,2,3. What is the
 mistake, its consequence, and the fix?</p>
-<p><strong>Q70</strong> — a. lull collapses NOIR's four scales to two
+<p><strong>Q70</strong> — a. luamine collapses NOIR's four scales to two
 types. What is gained, and what is knowingly lost? b. A reviewer
 objects: "Model year is ordinal; treating it as interval is invalid; the
 paper must be rejected." What's the proportionate answer?
@@ -3774,11 +3774,11 @@ measures car similarity with raw units (weights ~ thousands of lbs; mpg
 <div class="sourceCode" id="cb77"><pre
 class="sourceCode lua"><code class="sourceCode lua"><span id="cb77-1"><a href="#cb77-1" aria-hidden="true" tabindex="-1"></a><span class="va">d</span> <span class="op">=</span> abs<span class="op">(</span><span class="va">r1</span><span class="op">.</span><span class="va">lbs</span> <span class="op">-</span> <span class="va">r2</span><span class="op">.</span><span class="va">lbs</span><span class="op">)</span> <span class="op">+</span> abs<span class="op">(</span><span class="va">r1</span><span class="op">.</span><span class="va">mpg</span> <span class="op">-</span> <span class="va">r2</span><span class="op">.</span><span class="va">mpg</span><span class="op">)</span></span></code></pre></div>
 <p>What's the mistake, its consequence, the fix?</p>
-<p><strong>Q74</strong> — a. lull's missing-value rule is deliberately
+<p><strong>Q74</strong> — a. luamine's missing-value rule is deliberately
 pessimistic. State the rule and the philosophy. b. A clone imputes every
 "?" with the column mean before clustering, then reports unusually
 tight, confident clusters on a dataset that is 40% missing.</p>
-<p><strong>Q75</strong> — lull's header splits columns into x (inputs)
+<p><strong>Q75</strong> — luamine's header splits columns into x (inputs)
 and y (goals), and distx walks only one of those lists. a. Which columns
 may a distance-for-clustering use, and which must it never touch? b. A
 team wants "all the information" in its similarity measure, so its Cols
@@ -3887,7 +3887,7 @@ What do you get for free (<a href="#glossary">POLY</a>)? b. A clustering
 library returns only flat lists of row indices; computing per-cluster
 goal means becomes a two-week feature request. What is the mistake, its
 consequence, and the fix?</p>
-<p><strong>Q123</strong> — lull's classifier evaluates itself WHILE it
+<p><strong>Q123</strong> — luamine's classifier evaluates itself WHILE it
 learns, with no held-out split. a. State the test-then-train discipline
 and the free gift it gives evaluation. b. A streaming classifier
 processes each arriving row in this order:</p>
@@ -3915,7 +3915,7 @@ goals entirely. What is the mistake, its consequence, and the fix?</p>
 reconsider, and what does that risk? b. "Our tree's first split is
 provably optimal; therefore the whole tree is optimal." What is the
 mistake, its consequence, and the fix?</p>
-<p><strong>Q133</strong> — lull trees stop growing early, on purpose, by
+<p><strong>Q133</strong> — luamine trees stop growing early, on purpose, by
 two rules. a. Name the stopping rules that keep a tree small — and why
 small is the point (<a href="#glossary">XPLN</a>). b. A team disables
 the leaf-size floor "for accuracy", producing a 400-node tree, then asks
@@ -4005,7 +4005,7 @@ the origin column (values 1,2,3 — country codes) by adding gaussian
 noise, producing origin 2.37. What is the mistake, its consequence, and
 the fix?</p>
 <p><strong>Q170</strong> — det() returns a calibrated CDF position;
-lull's gate alarms outside 0.1..0.9 — BOTH tails. a. What does each tail
+luamine's gate alarms outside 0.1..0.9 — BOTH tails. a. What does each tail
 mean for a synthetic row? b. A quality gate for generated data alarms
 only on cdf &gt; 0.9. A generator that collapses to emitting
 near-duplicates of one training row sails through. What is the mistake,
@@ -4168,7 +4168,7 @@ the prompts exist to be typed.</p>
 defaults are one artifact, so they cannot drift. b) Mistake: two sources
 of truth. Cost: they WILL diverge (the first undocumented flag change),
 and the docs become lies. Fix: derive one from the other — parse
-defaults out of the help, as lull does.</p>
+defaults out of the help, as luamine does.</p>
 <p><strong>6.</strong> a) Each fact has one authoritative home; all
 other forms derive mechanically. CONF: help text is the home,
 <code>the</code> derives. CSV: the header is the home, Cols derive. b)
@@ -4403,7 +4403,7 @@ profile (train vs query), not their category's reputation.</p>
 a mirror and every neighborhood question degenerates. b) Mistake:
 self-matching. Cost: all anomaly scores are 0 — the detector is
 structurally blind, and "no anomalies" is announced. Fix: exclude
-identity from neighbor queries (lull parks self past max distance).</p>
+identity from neighbor queries (luamine parks self past max distance).</p>
 <p><strong>90.</strong> a) The best observed (win=100) and the median
 (win=0) — every result is read against the data's own spread. b)
 Mistake: an unanchored number. Cost: 0.41 might be brilliant or might be
@@ -4863,7 +4863,7 @@ href="https://scholar.google.com/scholar?q=MacQueen+1967+some+methods+classifica
 Precision</em>, IEEE TSE. <a
 href="https://doi.org/10.1109/TSE.2007.70721">https://doi.org/10.1109/TSE.2007.70721</a></li>
 <li>Menzies 2026, <em>Taming the Search Space</em> (the optimizer
-tournament; egs.pdf) and <em>EZR/lull</em> notes — both at <a
+tournament; egs.pdf) and <em>EZR/luamine</em> notes — both at <a
 href="http://tiny.cc/repltut">http://tiny.cc/repltut</a> ; data: <a
 href="https://github.com/timm/moot">https://github.com/timm/moot</a></li>
 <li>Metropolis et al. 1953, <em>Equation of State Calculations by Fast

@@ -3,8 +3,8 @@
 # live in $(KONFIG)/Makefile
 KONFIG ?= ../konfig
 
-APP     := lull
-MAIN    := lull.lua
+APP     := luamine
+MAIN    := luamine.lua
 EXT     := lua
 LANG    := lua
 COMMENT := --
@@ -18,7 +18,7 @@ $(KONFIG)/Makefile:
 	@test -f $@ || { echo "missing konfig: git clone http://tiny.cc/konfig $(KONFIG)"; exit 1; }
 include $(KONFIG)/Makefile
 
-## lull-specific ----------------------------------------------
+## luamine-specific ----------------------------------------------
 
 check-headers: ## per-file: ## options/## egs vs code uses/defs
 	@gawk '\
@@ -96,17 +96,17 @@ $(HOME)/tmp/ltree_%.txt: $(strip $(LU))/%.csv ## cv-nums on LU/%.csv -> ~/tmp
 
 CSVS = ls $(MOOT)/optimize/*/*.csv | sort -R | xargs -P 24 -I{} sh -c
 
-~/tmp/lull_acq.log: ## run --acq on all moot/optimize csvs
+~/tmp/luamine_acq.log: ## run --acq on all moot/optimize csvs
 	@mkdir -p ~/tmp
 	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --acq' | tee $@
 	@gawk '{print $$1}' $@ | sort -n | fmt -71
 
-~/tmp/lull_race.log: ## race all moot/optimize csvs
+~/tmp/luamine_race.log: ## race all moot/optimize csvs
 	@mkdir -p ~/tmp
 	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --race' | tee $@
 	@sort -n $@ | gawk '{print $$1}' | fmt | sort -n
 
-~/tmp/lullacq.txt: ## acq all moot csvs -> tee + win-col summary
+~/tmp/luamineacq.txt: ## acq all moot csvs -> tee + win-col summary
 	@mkdir -p ~/tmp
 	@$(CSVS) 'cd $(CURDIR) && lua lapps.lua -t "{}" --acq' | tee $@
 	@gawk '{print $$1}' $@ | sort -n | fmt

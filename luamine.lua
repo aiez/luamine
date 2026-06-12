@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- style: tiny.cc/lull#file-style-md
+-- style: tiny.cc/luamine#file-style-md
 local help = [[
 # AI primitives: Num, Sym, Cols, dist, tree
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
@@ -582,5 +582,5 @@ eg["--body"] = function(    tmp,f,n)
 
 -- ## start
 m.Sym, m.Num, m.Data, m.Cols = Sym,Num,Data,Cols
-l.boot(eg,b4,"lull",help)
+l.boot(eg,b4,"luamine",help)
 return m

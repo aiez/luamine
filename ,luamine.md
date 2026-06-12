@@ -1,42 +1,47 @@
 <!-- Copyright (c) 2026 Tim Menzies, MIT License https://opensource.org/licenses/MIT -->
 <a href="https://timm.fyi"><img align="right" alt="Author" src="https://img.shields.io/badge/Author-timm-dc143c?logo=readme&logoColor=white"></a><img align="right" alt="Language" src="https://img.shields.io/badge/Language-Lua-000080?logo=lua&logoColor=white"><img align="right" alt="License" src="https://img.shields.io/badge/License-MIT-32cd32?logo=open-source-initiative&logoColor=white"><img align="right" alt="Purpose" src="https://img.shields.io/badge/Purpose-AI·Applications·Teaching-7b68ee?logo=githubcopilot&logoColor=white">
 
-### [http://tiny.cc/lull](http://tiny.cc/lull)
-LULL = Lots of Useful Learners (in Lua). Three small files, each a few hundred
-lines long, no dependencies beyond Lua 5.x: generic helpers, AI
-primitives (Num, Sym, distance, trees, Bayes), and apps (clustering,
-classification, active learning, GA/DE/SA/LS optimizers, synthetic
-data, anomaly detection).
+### [http://tiny.cc/luamine](http://tiny.cc/luamine)
+LUAMINE = LUA MINing Engines: lots of useful learners. Three
+small files, each a few hundred lines long, no dependencies
+beyond Lua 5.x: generic helpers, AI primitives (Num, Sym,
+distance, trees, Bayes), and apps (clustering, classification,
+active learning, GA/DE/SA/LS optimizers, synthetic data, anomaly
+detection).
 
 ```bash
 # install and test
 git clone http://tiny.cc/konfig ../konfig
-git clone http://tiny.cc/lull lull && cd lull
+git clone http://tiny.cc/luamine luamine && cd luamine
 lua lapps.lua --all
 ```
 
-<img width="300" align="right" alt="image" src="https://gist.github.com/user-attachments/assets/3fe1b7c6-2673-4582-b3b1-5941a06d26ca" />
+<a href="http://tiny.cc/luamine"><img width="150" align="right" alt="qr" src="https://tiny.cc/tiny/qr-image/tiny.cc~luamine~l~150.png"></a>
 
 ### Files
 - [lib.lua](#file-lib-lua) — generic helpers (list, stats, csv, cli, o)
-- [lull.lua](#file-lull-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
+- [luamine.lua](#file-luamine-lua) — AI primitives (Num, Sym, Cols, dist, tree, like, pick, extrapolate)
 - [lapps.lua](#file-lapps-lua) — apps (kmeans, classify, acquire, bob, ga, de, sa, ls, sample, anomaly)
 - [tut.md](#file-tut-md) — ten-lecture REPL tutorial (307 worked prompts, glossary, Lua appendix)
 - [tut.html](#file-tut-html) — same tutorial, styled + self-contained; download and open (rebuild: `make tut.html`)
-- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, lull_acq targets
+- [luamine-2.0.0-1.rockspec](#file-luamine-2-0-0-1-rockspec) — luarocks package (modules lib, luamine, lapps)
+- [Makefile](#file-makefile) — build, lint, pdf, sh, vi, cv, acq targets
 - [style.md](#file-style-md) — read-fast cheat sheet + contributing rules
 
 ## NAME
 
-    lull - multi-objective explanation, optimization, and anomaly
-    detection via incremental stats, recursive bi-clustering, and
-    active learning. Lua, three files, zero dependencies.
+    luamine - multi-objective explanation, optimization, and
+    anomaly detection via incremental stats, recursive
+    bi-clustering, and active learning. Lua, three files, zero
+    dependencies.
 
 ## SYNOPSIS
 
-    lua lapps.lua [-h] [--FLAG VALUE]... [--ACTION]...
-    lua lull.lua  [-h] [--FLAG VALUE]... [--ACTION]...
-    lua lib.lua   [-h] [--FLAG VALUE]... [--ACTION]...
+    lua lapps.lua   [-h] [--FLAG VALUE]... [--ACTION]...
+    lua luamine.lua [-h] [--FLAG VALUE]... [--ACTION]...
+    lua lib.lua     [-h] [--FLAG VALUE]... [--ACTION]...
+
+    luarocks install luamine
 
 ## OPTIONS
 
@@ -45,10 +50,10 @@ lua lapps.lua --all
       -T  --test=F    test CSV       (defaults to --train)
           --seed=N    RNG seed       (1)
 
-    lull.lua:  --bins --leaf --p --cap --budget --k --m --F --cr
-    lapps.lua: --k_cluster --iter --few --start --wait --np --gens
-               --tour --mut --de_iter --budget --budget1 --dot
-               --repeats --check
+    luamine.lua: --bins --leaf --p --cap --budget --k --m --F --cr
+    lapps.lua:   --k_cluster --iter --few --start --wait --np
+                 --gens --tour --mut --de_iter --budget --budget1
+                 --dot --repeats --check
 
     `lua FILE.lua -h` lists every flag with its default. $MOOT =
     data repo root (env var; default ~/gits/moot).
@@ -72,11 +77,11 @@ lua lapps.lua --all
 
     Every action is a test; --all runs them in order:
 
-      lua lib.lua   --all    lists, rand, stats, sames, tabulate,
+      lua lib.lua     --all  lists, rand, stats, sames, tabulate,
                              confuse, str, csv
-      lua lull.lua  --all    cols, data, dist, cuts, tree, ftree,
+      lua luamine.lua --all  cols, data, dist, cuts, tree, ftree,
                              bayes, mutate, body
-      lua lapps.lua --all    kmeans, kpp, classify, acquire, sample,
+      lua lapps.lua   --all  kmeans, kpp, classify, acquire, sample,
                              anomaly, bob, acq, ga, de, sa, ls, race
 
     Each prints `tag = value` check lines; runs end "all pass" or
@@ -84,7 +89,7 @@ lua lapps.lua --all
 
 ## OUTPUT
 
-    Check lines, tables, and trees. E.g. `lua lull.lua --tree`:
+    Check lines, tables, and trees. E.g. `lua luamine.lua --tree`:
 
          n     Mpg+  disty  tree
       +  10      30   0.26  Volume <= 105 |  Lbs- <= 2130
@@ -102,8 +107,9 @@ lua lapps.lua --all
 ## SEE ALSO
 
     konfig    http://tiny.cc/konfig      shared Makefile, dotfiles
+    kah       http://tiny.cc/kah-lua     utility library, same style
     moot      http://github.com/timm/moot  optimization datasets
-    style     http://tiny.cc/lull#file-style-md  coding conventions
+    style     http://tiny.cc/luamine#file-style-md  coding conventions
 
 ## LICENSE
 

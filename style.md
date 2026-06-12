@@ -32,7 +32,7 @@ Shared scalar vocab (`n s v at lo/hi mu/sd`, plurals=lists) in
 ## Casing
 - `Pascal` = class + ctor (`Sym`,`Num`,`Confuse`)
 - `camel` = instance | `m` = own module exports
-- `l` = `require"lib"` | `lull` = `require"lull"`
+- `l` = `require"lib"` | `luamine` = `require"luamine"`
 
 ## Function signatures
 - One-line `--` comment above (no blank between)
@@ -73,7 +73,7 @@ function Sym.mid(i)      return ... end       -- :mid
 ```lua
 #!/usr/bin/env lua
 -- conventions:
---   tiny.cc/lull#file-style-md
+--   tiny.cc/luamine#file-style-md
 local help = [[
 # one-line title
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
@@ -156,10 +156,10 @@ eg["--Sym"] = function(    sym)
 ("Standalone + importable" rule in konfig.) This gist's split:
 - `lib.lua` -- generic helpers (list/stats/csv/cli/o/Confuse).
   Self-contained.
-- `lull.lua` -- AI primitives (Num/Sym/Cols/dist*/tree/...).
+- `luamine.lua` -- AI primitives (Num/Sym/Cols/dist*/tree/...).
   `require"lib"`.
 - Apps (`ltree.lua`, ...) -- one task per file.
-  `require"lib" + "lull"`.
+  `require"lib" + "luamine"`.
 
 ## CSV
 Schema (Caps=`Num`, `X/-/+/!`, rows sorted by `disty`) in
