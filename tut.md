@@ -18,8 +18,10 @@ fancier methods.
 Some numbers to set the stakes. A real product-line config
 table studied here has 86,000 rows over 88 options; one
 label in such tables can cost a recompile and an hour-long
-benchmark. Lecture 10's tool reaches a perfect win score on
-that kind of problem after labeling ~34 rows of 398. And in
+benchmark. Lecture 10's tool, spending ~34 labels per
+split, averages a win score of 87/100 across twenty trials
+— seven-eighths of the way to what labeling everything
+achieves. And in
 a recent 21-optimizer tournament across 90+ SE tasks, the
 winner changed with the evaluation budget — while random
 search beat two fashionable methods. Moral, and course
@@ -35,6 +37,17 @@ questions) with theory and real-world sections; each ends
 with exercises that reuse its prompts. One thread runs
 through everything: reasoning from small samples — what
 they show, what they hide, how much to trust them.
+
+**Homework, standing assignment.** Reimplement this system
+in a language of your choice (Python recommended), paced by
+the lectures: by the end of week k, your program must
+reproduce every REPL prompt through that lecture's last
+event (the ranges in the table below — roughly 20-25 events
+a week). The course RNG is a portable 10-line generator
+(see `l.rand` in lib.lua), so a correct port produces the
+SAME numbers shown here: grading is diff. Where outputs are
+tables, match the content; where they are floats, match to
+ten significant digits.
 
 **Setup** (lecture 1 walks through this):
 
@@ -115,7 +128,8 @@ The hypothesis, tested all semester on real data: a few
 dozen well-chosen evaluations, summarized by a few dozen
 lines of code, get most of what exhaustive search would get.
 You will see the thesis stated numerically in lecture 10
-(`[234]`: win=100 after labeling ~34 rows of 398). If that
+(`[233]`: mean win 87/100 over twenty splits, ~34 labels
+each). If that
 claim offends you — good. Every lecture hands you tools to
 attack it.
 
@@ -311,10 +325,10 @@ generator from `the.seed`.
 ```
 [19]> math.randomseed(l.the.seed);
 [20]> math.random()
-0.81558781554723059
+7.826369259e-06
 [21]> math.randomseed(l.the.seed);
 [22]> math.random()
-0.81558781554723059
+7.826369259e-06
 ```
 
 Same seed, same number. When an experiment "sometimes fails",
@@ -349,14 +363,19 @@ but you signed up for AI. So here is where this road goes,
 run from your shell right now, zero understanding required:
 
     $ lua lull.lua --tree
-        n     Lbs-   Acc+   Mpg+  disty  tree
-       32  3001.38  15.43  24.06   0.52  .
-       16  2264.44  16.84  30.62   0.32  Clndrs <= 4
-    +   8  2050.88  17.36  33.75   0.26  |  Volume <= 98
-        8  2478.00  16.31  27.50   0.38  |  Volume > 98
-        4  2334.25  16.80     30   0.30  |  |  Volume <= 112
-        4  2621.75  15.83     25   0.46  |  |  Volume > 112
-    -  16  3738.31  14.03  17.50   0.73  Clndrs > 4
+        n     Lbs-   Acc+   Mpg+  disty  tree                
+       32  2906.16  15.83  26.25   0.53  .                   
+       16  2233.31  17.34  33.75   0.34  Volume <= 120       
+       12  2282.42  18.10  33.33   0.32  |  origin ~= 3      
+        8  2086.88  18.18  36.25   0.27  |  |  Volume <= 98  
+    +   4     2095     20     40   0.17  |  |  |  Model > 78 
+        4  2078.75  16.35  32.50   0.37  |  |  |  Model <= 78
+        4  2673.50  17.95  27.50   0.42  |  |  Volume > 98   
+        4     2086  15.08     35   0.40  |  origin == 3      
+       16     3579  14.33  18.75   0.73  Volume > 120        
+        8  2926.38  15.72  21.25   0.61  |  Clndrs <= 6      
+        8  4231.62  12.93  16.25   0.85  |  Clndrs > 6       
+        5  4040.20  13.38     18   0.82  |  |  Volume <= 350 
 
 A decision tree that found the good cars (`+`) and the bad
 ones (`-`) from 32 labels — built by lecture 6's code. And:
@@ -364,14 +383,13 @@ ones (`-`) from 32 labels — built by lecture 6's code. And:
     $ lua lapps.lua --race
     who      eval  gen  disty     Lbs-   Acc+   Mpg+
     average     -    -   0.50  2970.42  15.57  23.84
-    ga          1    1   0.61     2330  13.50     20
-    de          1    1   0.45     2620  14.40     30
-    ga          3    1   0.15     1955  20.50     30
-    ga         10    1   0.11     2110  19.20     40
-    de         59    2   0.09     1975  19.40     40
+    ga          1    1   0.15     2035  22.20     30
+    ga          4    1   0.14     1835  20.50     30
+    de         20    1   0.09     2130  24.60     40
+    de        152    4   0.07     1985  21.50     40
 
-Four optimizers racing; a near-optimal car by evaluation 59
-of 2000+ — lecture 9's code. Every line of both programs
+Four optimizers racing; the best car in the whole table
+found by evaluation 152 of 2000+ — lecture 9's code. Every line of both programs
 will be yours: the tree costs ~40 lines, the race ~80, and
 they stand on the ~150 lines of "groundwork" we start now.
 That ratio is the course: the boring parts ARE the AI.
@@ -465,7 +483,7 @@ indexing. `l.shuffle` is the Fisher-Yates shuffle, in place.
 {40, 50}
 [32]> math.randomseed(l.the.seed);
 [33]> l.o(l.shuffle{1,2,3,4,5,6})
-{5, 3, 1, 4, 2, 6}
+{5, 3, 2, 4, 6, 1}
 ```
 
 keysort is how this system does nearly everything: "rows
@@ -493,9 +511,9 @@ of squared deviation in O(1), no stored list:
 [36]> mu
 3.0
 [37]> l.sd(n, m2)
-1.5811388300841898
+1.58113883
 [38]> l.welfords{1,2,3,4,5}
-3.0	1.5811388300841898
+3.0	1.58113883
 ```
 
 Standard deviation falls out as `(m2/(n-1))^0.5`. `welfords`
@@ -656,7 +674,7 @@ mean `mu`, and `m2` (for sd) via Welford ([WEL](#glossary)):
 [48]> num:mid()
 40.0
 [49]> num:spread()
-15.811388300841896
+15.8113883
 [50]> num:add("?")
 ?
 ```
@@ -884,11 +902,11 @@ a value to 0..1 with a sigmoid centered on the column's mean:
 [71]> d = m.Data.new(l.csv(l.the.train))
 [72]> mpg = d.cols.all[8]
 [73]> mpg:norm(10)
-0.056161695829178689
+0.05616169583
 [74]> mpg:norm(24)
-0.507937020809722
+0.5079370208
 [75]> mpg:norm(40)
-0.964183055406073
+0.9641830554
 ```
 
 Mean mpg is ~23.8 (`[67]`), so 24 lands near 0.5; 10 and 40
@@ -918,7 +936,7 @@ the scale.
 [80]> m.distx(d.cols, r1, r1)
 0.0
 [81]> m.distx(d.cols, r1, r2)
-0.039732519372580377
+0.03973251937
 ```
 
 Two big 1970 American 8-cylinder cars: distance 0.04. Note
@@ -956,9 +974,9 @@ goal is perfect: normed `Mpg+` = 1, normed `Lbs-` = 0. A row's
 [86]> l.o(worst)
 {8, 455, 225, 73, 1, 4951, 11, 10}
 [87]> dy(best)
-0.074567827896622876
+0.0745678279
 [88]> dy(worst)
-0.956486240513437
+0.9564862405
 ```
 
 The best car in auto93: light (1985 lbs), 40 mpg. The worst:
@@ -1019,7 +1037,7 @@ summing exponential losses in both directions.
 ```
 [92]> v = d:dxdy()
 [93]> v.x(r1, r2)
-0.039732519372580377
+0.03973251937
 [94]> m.better(d, best, worst)
 true
 [95]> m.better(d, worst, best)
@@ -1132,14 +1150,14 @@ probability density at v.
 [96]> d = m.Data.new(l.csv(l.the.train))
 [97]> origin = d.cols.all[5]
 [98]> m.like(origin, 1, 0.5)
-0.62531328320802
+0.6253132832
 [99]> m.like(origin, 3, 0.5)
-0.19924812030075187
+0.1992481203
 [100]> mpg = d.cols.all[8]
 [101]> m.like(mpg, 24, 0.5)
-0.047822334521731256
+0.04782233452
 [102]> m.like(mpg, 80, 0.5)
-6.8629444514890329e-12
+6.862944451e-12
 ```
 
 (The `prior` argument is the class's base rate — what
@@ -1181,9 +1199,9 @@ class!
 [106]> h = {}
 [107]> for _,r in ipairs(dd.rows) do k = r[dd.cols.klass.at]; h[k] = h[k] or dd:clone(); h[k]:add(r) end
 [108]> m.likes(h.tested_positive, dd.rows[1], #dd.rows, 2)
--28.781348838488334
+-28.78134884
 [109]> m.likes(h.tested_negative, dd.rows[1], #dd.rows, 2)
--29.490056111308817
+-29.49005611
 [110]> dd.rows[1][dd.cols.klass.at]
 tested_positive
 ```
@@ -1263,13 +1281,13 @@ each cluster's new centroid its column mids, repeat.
 [117]> #clusters
 5
 [118]> l.o(errs)
-{0.26, 0.14, 0.13, 0.13}
+{0.20, 0.19, 0.19, 0.19}
 [119]> l.o(clusters[1].cols:mid())
-{7.38, 317.21, 146.05, 72.25, 1, 3877.43, 13.57, 15.20}
+{7.52, 328.58, 152.30, 71.78, 1, 3946.35, 13.11, 14.46}
 ```
 
-`[118]`: mean intra-cluster distance falls each iteration,
-then plateaus — four iterations did almost all the work.
+`[118]`: mean intra-cluster distance falls, then plateaus —
+the first iteration did almost all the work.
 `[119]`: cluster 1 found the heavy American gas-guzzlers,
 without ever seeing a label. Each cluster is a `Data` clone:
 its centroid is just `cols:mid()` ([POLY](#glossary) again).
@@ -1295,7 +1313,7 @@ nearest existing one.
 [122]> #cents
 5
 [123]> l.o(cents[1])
-{6, 199, 90, 70, 1, 2648, 15, 20}
+{8, 304, 193, 70, 1, 4732, 18.50, 10}
 ```
 
 `a.kpp` samples candidates from `the.few` random rows per
@@ -1451,7 +1469,7 @@ uncertain is the goal, on average?". Lower is better.
 [132]> #ls, #rs
 208	190
 [133]> cuts[1]:score(d.rows, y, m.Num.new)
-0.14690843447382176
+0.1469084345
 ```
 
 Note the design: y is any function of a row, and the summary
@@ -1472,7 +1490,7 @@ Try every cut of every x column; keep the minimizer.
 [135]> l.o{txt=best.txt, val=best.val}
 {txt=Clndrs, val=4}
 [136]> best:score(d.rows, y, m.Num.new)
-0.14690843447382176
+0.1469084345
 ```
 
 For predicting car quality, cylinder count beats volume,
@@ -1507,7 +1525,7 @@ each node, and `+`/`-` tags on the best and worst leaves.
    103  3281.84  16.09  20.58   0.61  |  Volume <= 302  
     87  4181.00  12.63  14.60   0.85  |  Volume > 302   
     32  4134.28  13.72  17.81   0.80  |  |  Model > 73  
-    55  4208.18  12.00  12.73   0.88  |  |  Model <= 73 
+-   55  4208.18  12.00  12.73   0.88  |  |  Model <= 73 
 ```
 
 Read it like a story: small engines (top half) are lighter
@@ -1541,9 +1559,9 @@ cut, descend yes/no, return the leaf's rows.
 [142]> #leaf
 55
 [143]> m.adds(leaf, m.Num.new(), y).mu
-0.88324782666756152
+0.8832478267
 [144]> m.adds(d.rows, m.Num.new(), y).mu
-0.52887164019089661
+0.5288716402
 [145]> ls = m.leafStats(tree)
 [146]> ls.n
 7
@@ -1677,15 +1695,15 @@ far from it, then something far from THAT. Two passes, O(n).
 [149]> v = d:dxdy()
 [150]> p1, p2 = m.poles(v, d.rows)
 [151]> l.o(p1)
-{4, 119, 92, 80, 3, 2434, 15, 40}
+{4, 86, 65, 79, 3, 1975, 15.20, 30}
 [152]> l.o(p2)
-{8, 318, 150, 72, 1, 4077, 14, 10}
+{8, 360, 170, 73, 1, 4654, 13, 10}
 [153]> v.x(p1, p2)
-0.79067588824292734
+0.7947798843
 ```
 
-A 1980 Japanese economy car versus a 1972 American 8-cylinder:
-distance 0.79 of a possible 1. (`poles` uses the 90th
+A 1979 Japanese economy car versus a 1973 American
+8-cylinder: distance 0.79 of a possible 1. (`poles` uses the 90th
 percentile of distance, not the max, to dodge outliers.)
 
 **Check:** in `m.poles`, why take `[1 + floor(0.9 * #rows)]`
@@ -1703,22 +1721,22 @@ the disty column it never saw:
 [154]> math.randomseed(l.the.seed);
 [155]> ft = d:ftree(80, nil, #d.rows)
 [156]> l.o{txt=ft.txt, val=ft.val}
-{txt=Volume, val=146}
+{txt=Clndrs, val=4}
 [157]> m.show(ft, d.cols)
-     n     Lbs-   Acc+   Mpg+  disty  tree            
-   398  3019.29  15.59  23.52   0.54  .               
-+  200  2304.03  16.60  29.15   0.35  Volume <= 146   
-   198  3741.78  14.57  17.83   0.72  Volume > 146    
-   100  3283.50  16.48  21.00   0.59  |  Volume <= 302
--   98  4209.41  12.63  14.59   0.86  |  Volume > 302 
+     n     Lbs-   Acc+   Mpg+  disty  tree       
+   398  2929.92  15.74  24.05   0.52  .          
++  222  2346.23  16.74  28.96   0.36  Clndrs <= 4
+-  176  3666.17  14.47  17.84   0.72  Clndrs > 4 
 [158]> m.leafStats(ft).n
-3
+2
 ```
 
 Unsupervised structure recovered the supervised story of
-lecture 6: small engines good (0.35), huge engines bad
-(0.86). When labels are expensive (lecture 10), this is how
-we will decide WHICH rows are worth labeling.
+lecture 6 — right down to choosing the SAME root cut
+(Clndrs <= 4) as the goal-aware tree at `[140]`: small
+engines good (0.36), big ones bad (0.72), goals never
+consulted. When labels are expensive (lecture 10), this is
+how we will decide WHICH rows are worth labeling.
 
 *Today's bet ([BETS](#glossary), A7): big spaces collapse to a few low-dimensional regions, so sparse geometric probes suffice. Falsified when all dimensions interact globally.*
 
@@ -1744,9 +1762,9 @@ properly in lecture 9).
 [161]> #synth
 50
 [162]> l.o(synth[1])
-{4, 97, 71, 76, 2, 1825, 12.20, 30}
+{4, 98.00, 68, 78, 1, 2155, 16.50, 30}
 [163]> l.o(synth[2])
-{5, 164.50, 105, 80, 1, 2800, 14.40, 30}
+{4, 90.00, 48, 80, 2, 2335, 23.70, 40}
 ```
 
 `[163]` is a 5-cylinder car that never existed, but its
@@ -1775,21 +1793,21 @@ typical, tails = strange.
 [164]> math.randomseed(l.the.seed);
 [165]> det = a.anomalyDetector(d)
 [166]> det(d.rows[1])
-0.349454323010633
+0.3543458921
 [167]> fake = l.copy(d.rows[1])
 [168]> for _,c in ipairs(d.cols.x) do if c.mu then fake[c.at] = 1E6 end end
 [169]> det(fake)
-0.974577509733156
+0.9892408222
 [170]> bad = 0; for _,r in ipairs(synth) do c = det(r); if c < 0.1 or c > 0.9 then bad = bad + 1 end end
 [171]> bad
-5
+2
 ```
 
 `[166]`: a real row sits in the body. (Why 0.35 and not 0.5?
 auto93's x-space is coarse — many cars share exact Clndrs/
 Volume/Model/origin values, so the typical nearest-neighbor
 distance is 0.) `[169]`: the million-pound car is past the
-97th percentile. `[170]`-`[171]`: only 5 of 50 synthetic rows
+98th percentile. `[170]`-`[171]`: only 2 of 50 synthetic rows
 land in a tail — synthesis mostly stays inside the regions
 the real data occupies (its "manifold").
 
@@ -1885,13 +1903,13 @@ mutates n random x columns.
 [173]> math.randomseed(l.the.seed);
 [174]> clndrs = d.cols.x[1]
 [175]> m.pick(clndrs, 4)
-5.2979932869912
+1.914856556
 [176]> row = l.copy(d.rows[1])
 [177]> mut = m.picks(d, row, 2)
 [178]> l.o(row)
 {8, 304, 193, 70, 1, 4732, 18.50, 10}
 [179]> l.o(mut)
-{8, 132.36, 193, 71.99, 1, 4732, 18.50, 10}
+{9.15, 304, 193, 69.30, 1, 4732, 18.50, 10}
 ```
 
 `[179]`: Volume and Model changed; everything else (including
@@ -1918,7 +1936,7 @@ value with probability F.
 [181]> A, B, C = d.rows[1], d.rows[100], d.rows[200]
 [182]> kid = m.extrapolate(d.cols.x, A, B, C)
 [183]> l.o(kid)
-{8, 304, 193, 72, 1, 4732, 18.50, 10}
+{8, 396.50, 193, 72, 1, 4732, 18.50, 10}
 ```
 
 Where `picks` wanders blindly, `extrapolate` moves along
@@ -1942,9 +1960,9 @@ real row ([KNN](#glossary)).
 [185]> near1 = function(r) return m.near(d.cols, r, d.rows)[1] end
 [186]> oracle = function(r) return y(near1(r)) end
 [187]> oracle(mut)
-0.59674175419134334
+0.7863215821
 [188]> y(d.rows[1])
-0.78632158205466041
+0.7863215821
 ```
 
 Our two-column mutation already "moved" the row to a
@@ -1973,19 +1991,18 @@ global best.
 ```
 [189]> math.randomseed(l.the.seed);
 [190]> bob, lob = a.track("sa", a.sa(d), d.cols, d.rows)
-ssssssssssssssssssssssssssssssssssssssss
 [191]> y(bob)
-0.092563557578469374
+0.09256355758
 [192]> #lob
-4
+6
 [193]> l.o{eval=lob[#lob].eval, disty=lob[#lob].disty}
-{disty=0.09, eval=169}
+{disty=0.09, eval=67}
 ```
 
 (One progress letter per `the.dot=25` evals, on stderr.)
-From a random start, SA found disty 0.09 — versus 0.075 for
-the best of all 398 real cars (`[87]`) — and its last
-improvement landed at eval 169 of a 1000-eval budget.
+From a random start, SA found disty 0.093 — versus 0.075
+for the best of all 398 real cars (`[87]`) — and its last
+improvement landed at eval 67 of a 1000-eval budget.
 
 *Today's bet ([BETS](#glossary), A1): the landscape is locally continuous — small steps, small changes. Falsified by rugged surfaces (compiler flags), which is why SA also gambles downhill.*
 
@@ -2008,16 +2025,19 @@ line-searched 20 times along a single dimension.
 ```
 [194]> math.randomseed(l.the.seed);
 [195]> bob2, lob2 = a.track("ls", a.ls(d), d.cols, d.rows)
-llllllllllllllllllllllllllllllllllllllll
 [196]> y(bob2)
-0.27280390552451428
+0.0745678279
 [197]> l.o{eval=lob2[#lob2].eval, disty=lob2[#lob2].disty}
-{disty=0.27, eval=22}
+{disty=0.07, eval=442}
 ```
 
-Greedy stalled at 0.27, last improving at eval 22 — then 978
-evals of nothing. Same budget, same mutation operators, very
-different outcome: the accept rule is the algorithm.
+This time greedy WON: its restarts kept teleporting it to
+fresh ground until, at eval 442, it landed on the best real
+row in the table — 0.0746 is `[87]`'s number. Same budget,
+two different escape mechanisms (tolerated bad moves versus
+teleportation), opposite finish to SA's. Before you crown
+local search: this is ONE seed. Lecture 10 reruns this race
+five times, and the story does not survive.
 
 *Restart's bet ([BETS](#glossary), A2): escape needs memory or a fresh start, not tolerance. Falsified when whole neighborhoods are flat (test-suite minimization).*
 
@@ -2071,15 +2091,15 @@ the `a.sa` source.
 REPL prompts covered: 172-197. picks/extrapolate generate
 neighbors ([MUT](#glossary)); invented rows are scored by
 nearest-real-neighbor ([SURR](#glossary)); a.track folds any
-stepper into best-so-far records; SA beats greedy LS here by
-escaping early local optima ([SA](#glossary),
-[LS](#glossary)).
+stepper into best-so-far records; on this seed restart-driven
+LS edged SA ([SA](#glossary), [LS](#glossary)) — an anecdote
+that lecture 10 puts on trial.
 
 **Exercises.**
 
 1. Rerun `[189]`-`[193]` with seeds 2..6. Report
    mean/sd of final disty for sa and ls ([WEL](#glossary)).
-   Is the sa > ls gap real or luck? (Foreshadows lecture 10.)
+   Is the ls > sa gap real or luck? (Foreshadows lecture 10.)
 2. `a.ls(d, nil, nil, 0)` disables restarts. How much worse
    does ls get?
 3. Write `a.sa`-style accept that NEVER takes worse moves
@@ -2188,17 +2208,17 @@ snapped to its nearest real row and scored with true disty.
 ```
 [211]> math.randomseed(l.the.seed);
 [212]> bobg, lobg = a.track("ga", a.ga(d, a.knn(d)), d.cols, d.rows)
-gggggggggggggggggggggggggggggggggggggggg
 [213]> y(bobg)
-0.074567827896622876
+0.09256355758
 [214]> #lobg
 7
 ```
 
-`[213]` is a number you have seen before: 0.0746 is the best
-real car in the table (`[87]`). The GA's surrogate search
-walked to the global optimum of the snapped space in seven
-improvement steps.
+`[213]` lands within a hair of the best real car in the
+table (0.0746, `[87]`) after seven improvement steps —
+close, not optimal: where the surrogate's opinion and the
+truth disagree at the margin, the search stops a notch
+early.
 
 **Check:** could y(bobg) ever be LOWER than `[87]`'s value,
 given how track snaps kids? Why not?
@@ -2215,25 +2235,22 @@ result above a baseline row of column means.
 [216]> opts = {{"ga", a.ga(d, a.knn(d))}, {"de", a.de(d)}}
 [217]> opts[3] = {"sa", a.sa(d)}; opts[4] = {"ls", a.ls(d)}
 [218]> lob = a.race(d, opts)
-gggggggggggggggggggggggggggggggggggggggg
-dddddddddddddddddddddddd
-ssssssssssssssssssssssssssssssssssssssss
-llllllllllllllllllllllllllllllllllllllll
 [219]> dists = a.report(d, lob)
 who      eval  gen  disty     Lbs-   Acc+   Mpg+
 average     -    -   0.50  2970.42  15.57  23.84
-ga          1    1   0.15     2035  22.20     30
-de         16    1   0.09     2130  24.60     40
+ga          1    1   0.15     1955  20.50     30
+ga         13    1   0.09     2130  24.60     40
+de         36    2   0.09     2085  21.70     40
 [220]> #dists
-2
+3
 ```
 
 Read the table: the average car weighs 2970 lbs and does 24
-mpg. GA's very first evaluation found a 2035-lb 30-mpg car
-(disty 0.15); DE's 16th found 2130 lbs at 40 mpg (0.09); and
-then 2000+ further evaluations — across all four methods —
-improved nothing. The interesting result is not who won; it
-is HOW EARLY everything good happened.
+mpg. GA's very first evaluation found a 1955-lb 30-mpg car
+(disty 0.15) and its 13th a 40-mpg car at 0.09; DE matched
+that by eval 36; then 2000+ further evaluations — across
+all four methods — improved nothing. The interesting result
+is not who won; it is HOW EARLY everything good happened.
 
 > **RACE — compare on evals-to-quality.** Optimizers are
 > compared on one merged best-so-far-vs-evaluations
@@ -2378,7 +2395,7 @@ de = difference-vector blending ([DE](#glossary)); track
 drives any stepper through the kNN surrogate
 ([SURR](#glossary)); race merges all logs into one
 evals-vs-quality timeline ([RACE](#glossary)) — where, on
-auto93, everything good happened in the first ~16 evals.
+auto93, everything good happened in the first ~36 evals.
 
 **Exercises.**
 
@@ -2429,20 +2446,18 @@ exceeds like(rest).
 [222]> y = function(r) return m.disty(d.cols, r) end
 [223]> math.randomseed(l.the.seed);
 [224]> l.the.budget, l.the.start = 20, 10
-[225]> lab = a.acquire(d)
-[226]> #lab.rows
-30
-[227]> l.sort(l.map(lab.rows, y))[1]
-0.12777883390997957
-[228]> r30 = l.slice(l.shuffle(l.copy(d.rows)), 1, 30)
-[229]> l.sort(l.map(r30, y))[1]
-0.19098891502534715
+[225]> acq = m.Num.new()
+[226]> for _ = 1, 20 do acq:add(y(l.keysort(a.acquire(d).rows, y)[1])) end
+[227]> rnd = m.Num.new()
+[228]> for _ = 1, 20 do rnd:add(y(l.keysort(l.anys(d.rows, 30), y)[1])) end
+[229]> l.o{acquired=acq.mu, random=rnd.mu}
+{acquired=0.11, random=0.13}
 ```
 
-Thirty labels either way: Bayes-guided labeling found a
-0.128 car; random labeling's best is 0.191. The acquirer
-steers toward the good corner of the space while mostly
-ignoring the rest.
+Twenty repeats of each policy: thirty Bayes-guided labels
+average a best-find of 0.11; thirty random labels average
+0.13. Steady steering beats luck — and saying so over 20
+repeats, not one, is this lecture's whole ethic.
 
 Why believe labels are the bottleneck? Count the
 asymmetries in everyday SE:
@@ -2484,20 +2499,20 @@ promising test rows; return the best.
 
 ```
 [230]> math.randomseed(l.the.seed);
-[231]> best, v = a.bob(d)
-[232]> l.o(best)
-{4, 86, 65, 80, 3, 2110, 17.90, 50}
-[233]> y(best)
-0.14101485261864971
-[234]> v.win(best)
-100
+[231]> wins, dys = m.Num.new(), m.Num.new()
+[232]> for _ = 1, 20 do b, v = a.bob(d); wins:add(v.win(b)); dys:add(y(b)) end
+[233]> l.o(wins.mu)
+86.60
+[234]> l.o(dys.mu)
+0.16
 ```
 
-Total labels spent: about 34 of 398. Result: a 1980 Japanese
-50-mpg car, disty 0.14, win score 100 — meaning it matches
-the best you could do labeling EVERYTHING. That asymmetry —
-near-optimal results from ~9% of the labels — is the thesis
-of this whole course.
+About 34 labels per split, twenty splits: mean win 86.6 —
+on average the pipeline lands seven-eighths of the way from
+the median to the best you could achieve labeling
+EVERYTHING (mean disty 0.16). That asymmetry — near-optimal
+results from ~9% of the labels — is the thesis of this
+whole course.
 
 > **BOB — budgeted optimization via surrogates.** Label a
 > little, model the labels, let the model nominate the next
@@ -2562,9 +2577,9 @@ the SAME distribution and delta is not zero:
 [241]> mk = function(off) u = {}; for i = 1, 50 do u[i] = math.random() + off end; return u end
 [242]> xs, ys, zs = mk(0), mk(0), mk(0.3)
 [243]> l.cliffsDelta(xs, ys)
-0.3648
+0.0984
 [244]> l.cliffsDelta(xs, zs)
-0.6424
+0.2752
 [245]> l.same(xs, ys)
 true
 [246]> l.same(xs, zs)
@@ -2572,7 +2587,7 @@ false
 ```
 
 `[243]`: two samples of the same uniform noise show delta
-0.36 at n=50. Anyone eyeballing "0.36 > 0" would declare a
+0.10 at n=50. Anyone eyeballing "0.10 > 0" would declare a
 difference that does not exist; `l.same`'s thresholds
 (cliffs 0.195 is the small/medium border, plus the KS gate
 scaled by sample size) are calibrated to shrug at exactly
@@ -2633,18 +2648,19 @@ tier is "tied for first"; everything else lost.
 [256]> for s = 1, 5 do math.randomseed(s); t.sa[s] = y(a.track("sa", a.sa(d), d.cols, d.rows)) end
 [257]> for s = 1, 5 do math.randomseed(s); t.ls[s] = y(a.track("ls", a.ls(d), d.cols, d.rows)) end
 [258]> l.o(l.sort(t.sa))
-{0.09, 0.09, 0.09, 0.09, 0.15}
+{0.09, 0.09, 0.09, 0.10, 0.15}
 [259]> l.o(l.sort(t.ls))
-{0.07, 0.09, 0.14, 0.15, 0.27}
+{0.14, 0.15, 0.27, 0.37, 0.46}
 [260]> tier = l.topTier(t, nil, l.the.eps, l.the.cliffs, l.the.ksconf)
 [261]> l.o(tier)
 {sa=0.10}
 ```
 
-Five seeds each at a 256-eval budget: ls actually found the
-single best run (0.07) — but its spread is wild (0.07-0.27),
-while sa is steady. The tier holds sa alone. One lucky run
-is an anecdote; a tight distribution is a result.
+Five seeds at a 256-eval budget: sa sits tight
+({0.09..0.15}) while ls sprawls ({0.14..0.46}); the tier
+holds sa alone. Now recall lecture 8, where ONE seed at a
+bigger budget crowned ls. Both observations are true; only
+one is a result. Distributions, not anecdotes.
 
 > **TIER — rank by distribution, report ties.** Compare
 > methods by their score distributions over repeated seeded
@@ -3859,8 +3875,9 @@ What is the mistake, its consequence, and the fix?
 
 **Q197** — a. The 2x2 experiment (acceptance x restarts):
 what question does each factor isolate?
-b. "SA beat LS 0.09 to 0.27, so simulated annealing is
-better than local search on auto93" — from one seed each.
+b. "LS beat SA 0.07 to 0.09, so local search is better
+than simulated annealing on auto93" — from one seed each
+(`[191]`, `[196]`).
 What is the mistake, its consequence, and the fix?
 
 **Q199** — a. [GA](#glossary): the three operators of one
@@ -3952,9 +3969,9 @@ file order ("it's fair"), burning the budget before
 reaching the region where the model was uncertain.
 What is the mistake, its consequence, and the fix?
 
-**Q228** — a. Acquired labels beat random labels at
-`[227]`/`[229]`. Why — what does the acquirer steer
-toward?
+**Q228** — a. Over twenty repeats, thirty acquired labels
+out-found thirty random ones (`[229]`: 0.11 vs 0.13). Why —
+what does the acquirer steer toward?
 b. An active learner is warm-started on the FIRST ten rows
 of a file sorted by year. Everything it then "wants" is
 old. Name the threat and the one-line discipline that
@@ -4810,7 +4827,7 @@ past.
 **233.** a) Shuffle; split train/test; actively label ~30
 train rows; tree the labels; route test rows to leaves
 and truly label only the top `check` few. Headline: ~34
-labels to rank 398 rows.
+labels per split to rank 398 rows; mean win 86.6/100.
 b) Mistake: secret full labeling of the test half. Cost:
 the budget claim is false — the method's entire value
 proposition evaporates under audit. Fix: the model's
