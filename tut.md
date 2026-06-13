@@ -5,6 +5,9 @@
 
 *Version: 2026-06-11*
 
+ 
+<img align=right width="346" height="135" alt="image" src="https://gist.github.com/user-attachments/assets/0d143e63-fef9-40a6-a406-88f3b44d0d3c" />
+
 Ryan Dahl says the era of human-written code is ending.
 Jensen Huang advises against learning to code. The new
 orthodoxy is that nobody needs to read programs anymore —
