@@ -20,7 +20,7 @@ lua lapps.lua --all
 
 **Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
 
-**Files:** [lib.lua](#file-lib-lua) | [luamine.lua](#file-luamine-lua) | [lapps.lua](#file-lapps-lua) | [tut.md](#file-tut-md) | [tut.html](#file-tut-html) | [luamine-2.0.0-1.rockspec](#file-luamine-2-0-0-1-rockspec) | [Makefile](#file-makefile) | [style.md](#file-style-md)
+**Files:** [lib.lua](http://tiny.cc/luamine#file-lib-lua) | [luamine.lua](http://tiny.cc/luamine#file-luamine-lua) | [lapps.lua](http://tiny.cc/luamine#file-lapps-lua) | [tut.md](http://tiny.cc/luamine#file-tut-md) | [tut.html](http://tiny.cc/luamine#file-tut-html) | [luamine-2.0.0-1.rockspec](http://tiny.cc/luamine#file-luamine-2-0-0-1-rockspec) | [Makefile](http://tiny.cc/luamine#file-makefile) | [style.md](http://tiny.cc/luamine#file-style-md)
 
 lib.lua = generic helpers (list, stats, csv, cli, o);
 luamine.lua = AI primitives (Num, Sym, Cols, dist, tree, like,
