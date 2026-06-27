@@ -16,8 +16,6 @@ git clone https://github.com/aiez/luamine luamine && cd luamine
 lua lapps.lua --all
 ```
 
-<a href="https://github.com/aiez/luamine"><img width="150" align="right" alt="qr" src="https://tiny.cc/tiny/qr-image/tiny.cc~luamine~l~150.png"></a>
-
 **Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
 
 **Files:** [lib.lua](https://github.com/aiez/luamine#file-lib-lua) | [luamine.lua](https://github.com/aiez/luamine#file-luamine-lua) | [lapps.lua](https://github.com/aiez/luamine#file-lapps-lua) | [tut.md](https://github.com/aiez/luamine#file-tut-md) | [tut.html](https://github.com/aiez/luamine#file-tut-html) | [luamine-2.0.0-1.rockspec](https://github.com/aiez/luamine#file-luamine-2-0-0-1-rockspec) | [Makefile](https://github.com/aiez/luamine#file-makefile) | [style.md](https://github.com/aiez/luamine#file-style-md)
