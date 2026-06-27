@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- style: tiny.cc/luamine#file-style-md
+-- style: https://github.com/aiez/luamine#file-style-md
 local help = [[
 # library of useful lua functions
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license

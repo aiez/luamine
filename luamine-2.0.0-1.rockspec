@@ -2,7 +2,7 @@ rockspec_format = "3.0"
 package = "luamine"
 version = "2.0.0-1"
 source = {
-  -- gist git url; tiny.cc/luamine redirects to the gist page
+  -- gist git url; https://github.com/aiez/luamine redirects to the gist page
   url = "git+https://gist.github.com/timm/d2f6e74750271fc68a215d1967d34c29.git"
 }
 description = {
@@ -14,7 +14,7 @@ luamine), and apps (clustering, classification, active learning,
 GA/DE/SA/LS optimizers, synthetic data, anomaly detection —
 lapps). Includes tut.md, a ten-lecture REPL tutorial. Run
 `lua lapps.lua --all` to test.]],
-  homepage = "http://tiny.cc/luamine",
+  homepage = "https://github.com/aiez/luamine",
   license = "MIT",
   labels = { "ai", "machine-learning", "optimization", "teaching" },
   maintainer = "Tim Menzies <timm@ieee.org>"

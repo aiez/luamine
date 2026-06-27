@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Tim Menzies, MIT License https://opensource.org/licenses/MIT -->
 <a href="https://timm.fyi"><img align="right" alt="Author" src="https://img.shields.io/badge/Author-timm-dc143c?logo=readme&logoColor=white"></a><img align="right" alt="Language" src="https://img.shields.io/badge/Language-Lua-000080?logo=lua&logoColor=white"><img align="right" alt="License" src="https://img.shields.io/badge/License-MIT-32cd32?logo=open-source-initiative&logoColor=white"><img align="right" alt="Purpose" src="https://img.shields.io/badge/Purpose-AI·Applications·Teaching-7b68ee?logo=githubcopilot&logoColor=white">
 
-### [http://tiny.cc/luamine](http://tiny.cc/luamine)
+### [https://github.com/aiez/luamine](https://github.com/aiez/luamine)
 LUAMINE = LUA MINing Engines: lots of useful learners. Three
 small files, each a few hundred lines long, no dependencies
 beyond Lua 5.x: generic helpers, AI primitives (Num, Sym,
@@ -11,16 +11,16 @@ detection).
 
 ```bash
 # install and test
-git clone http://tiny.cc/konfig ../konfig
-git clone http://tiny.cc/luamine luamine && cd luamine
+git clone https://github.com/aiez/konfig ../konfig
+git clone https://github.com/aiez/luamine luamine && cd luamine
 lua lapps.lua --all
 ```
 
-<a href="http://tiny.cc/luamine"><img width="150" align="right" alt="qr" src="https://tiny.cc/tiny/qr-image/tiny.cc~luamine~l~150.png"></a>
+<a href="https://github.com/aiez/luamine"><img width="150" align="right" alt="qr" src="https://tiny.cc/tiny/qr-image/tiny.cc~luamine~l~150.png"></a>
 
 **Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
 
-**Files:** [lib.lua](http://tiny.cc/luamine#file-lib-lua) | [luamine.lua](http://tiny.cc/luamine#file-luamine-lua) | [lapps.lua](http://tiny.cc/luamine#file-lapps-lua) | [tut.md](http://tiny.cc/luamine#file-tut-md) | [tut.html](http://tiny.cc/luamine#file-tut-html) | [luamine-2.0.0-1.rockspec](http://tiny.cc/luamine#file-luamine-2-0-0-1-rockspec) | [Makefile](http://tiny.cc/luamine#file-makefile) | [style.md](http://tiny.cc/luamine#file-style-md)
+**Files:** [lib.lua](https://github.com/aiez/luamine#file-lib-lua) | [luamine.lua](https://github.com/aiez/luamine#file-luamine-lua) | [lapps.lua](https://github.com/aiez/luamine#file-lapps-lua) | [tut.md](https://github.com/aiez/luamine#file-tut-md) | [tut.html](https://github.com/aiez/luamine#file-tut-html) | [luamine-2.0.0-1.rockspec](https://github.com/aiez/luamine#file-luamine-2-0-0-1-rockspec) | [Makefile](https://github.com/aiez/luamine#file-makefile) | [style.md](https://github.com/aiez/luamine#file-style-md)
 
 lib.lua = generic helpers (list, stats, csv, cli, o);
 luamine.lua = AI primitives (Num, Sym, Cols, dist, tree, like,
@@ -107,10 +107,10 @@ ten-lecture REPL tutorial (307 worked prompts; rebuild html:
 
 ## SEE ALSO
 
-    konfig    http://tiny.cc/konfig      shared Makefile, dotfiles
-    kah       http://tiny.cc/kah-lua     utility library, same style
+    konfig    https://github.com/aiez/konfig      shared Makefile, dotfiles
+    kah       https://github.com/aiez/kahlua     utility library, same style
     moot      http://github.com/timm/moot  optimization datasets
-    style     http://tiny.cc/luamine#file-style-md  coding conventions
+    style     https://github.com/aiez/luamine#file-style-md  coding conventions
 
 ## LICENSE
 

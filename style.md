@@ -73,7 +73,7 @@ function Sym.mid(i)      return ... end       -- :mid
 ```lua
 #!/usr/bin/env lua
 -- conventions:
---   tiny.cc/luamine#file-style-md
+--   https://github.com/aiez/luamine#file-style-md
 local help = [[
 # one-line title
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license

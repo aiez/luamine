@@ -54,13 +54,13 @@ ten significant digits.
 
 **Setup** (lecture 1 walks through this):
 
-    git clone http://tiny.cc/luamine luamine
+    git clone https://github.com/aiez/luamine luamine
     git clone http://github.com/timm/moot ~/gits/moot
     cd luamine && lua -i
 
-Source files: [lib.lua](http://tiny.cc/luamine#file-lib-lua) (helpers),
-[luamine.lua](http://tiny.cc/luamine#file-luamine-lua) (AI primitives),
-[lapps.lua](http://tiny.cc/luamine#file-lapps-lua) (applications) —
+Source files: [lib.lua](https://github.com/aiez/luamine#file-lib-lua) (helpers),
+[luamine.lua](https://github.com/aiez/luamine#file-luamine-lua) (AI primitives),
+[lapps.lua](https://github.com/aiez/luamine#file-lapps-lua) (applications) —
 each a few hundred lines. Words in SMALL CAPS like
 [ACQ](#glossary) are defined in the [glossary](#glossary),
 cited in full in the [references](#refs); new to Lua? start
@@ -102,7 +102,7 @@ minutes.
 
 You need three things: Lua 5.x, this repo, and the data repo.
 
-    git clone http://tiny.cc/luamine luamine
+    git clone https://github.com/aiez/luamine luamine
     git clone http://github.com/timm/moot ~/gits/moot
     cd luamine
 
@@ -4940,7 +4940,7 @@ preprint, or encyclopedia pages.
   https://doi.org/10.1109/TSE.2007.70721
 - Menzies 2026, *Taming the Search Space* (the optimizer
   tournament; egs.pdf) and *EZR/luamine* notes — both at
-  http://tiny.cc/repltut ; data: https://github.com/timm/moot
+  https://github.com/aiez/repltut ; data: https://github.com/timm/moot
 - Metropolis et al. 1953, *Equation of State Calculations
   by Fast Computing Machines*, J. Chemical Physics.
   https://doi.org/10.1063/1.1699114
