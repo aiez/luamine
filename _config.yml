@@ -5,6 +5,7 @@ description: "LUA MINing Engines: lots of useful learners"
 theme: just-the-docs
 plugins:
   - jekyll-optional-front-matter
+  - jekyll-readme-index
   - jekyll-relative-links
   - jekyll-default-layout
   - jekyll-titles-from-headings
