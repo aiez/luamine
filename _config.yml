@@ -1,15 +1,22 @@
-# GitHub Pages: just-the-docs, served from repo root so README.md is the homepage.
+# GitHub Pages via .github/workflows/pages.yml (Jekyll 4 + just-the-docs).
+# README.md is the homepage; sub-notes live in docs/.
 title: luamine
 description: "LUA MINing Engines: lots of useful learners"
-remote_theme: just-the-docs/just-the-docs
+theme: just-the-docs
 plugins:
-  - jekyll-remote-theme
+  - jekyll-optional-front-matter
+  - jekyll-relative-links
+  - jekyll-default-layout
+  - jekyll-titles-from-headings
 
 aux_links:
   GitHub: https://github.com/aiez/luamine
 
-# front matter injected here so the md files stay clean on github.com
+# front matter injected here so the md files stay clean on github.com;
+# render_with_liquid off everywhere: lua `{{...}}` literals break Liquid
 defaults:
+  - scope: {path: ""}
+    values: {render_with_liquid: false}
   - scope: {path: "README.md"}
     values: {layout: default, title: Home, nav_order: 1, permalink: /}
   - scope: {path: "docs/tut.md"}
@@ -19,8 +26,11 @@ defaults:
 
 exclude:
   - Makefile
+  - Gemfile
+  - Gemfile.lock
   - banner.txt
   - todo.md
+  - vendor
   - "*.rockspec"
   - "*.rock"
   - "*.original.md"
