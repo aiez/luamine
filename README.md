@@ -18,14 +18,15 @@ lua lapps.lua --all
 
 **Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
 
-**Files:** [lib.lua](https://github.com/aiez/luamine#file-lib-lua) | [luamine.lua](https://github.com/aiez/luamine#file-luamine-lua) | [lapps.lua](https://github.com/aiez/luamine#file-lapps-lua) | [tut.md](https://github.com/aiez/luamine#file-tut-md) | [tut.html](https://github.com/aiez/luamine#file-tut-html) | [luamine-2.0.0-1.rockspec](https://github.com/aiez/luamine#file-luamine-2-0-0-1-rockspec) | [Makefile](https://github.com/aiez/luamine#file-makefile) | [style.md](https://github.com/aiez/luamine#file-style-md)
+**Files:** [lib.lua](lib.lua) | [luamine.lua](luamine.lua) | [lapps.lua](lapps.lua) | [tut.md](docs/tut.md) | [luamine-2.0.0-1.rockspec](luamine-2.0.0-1.rockspec) | [Makefile](Makefile) | [style.md](docs/style.md)
 
 lib.lua = generic helpers (list, stats, csv, cli, o);
 luamine.lua = AI primitives (Num, Sym, Cols, dist, tree, like,
 pick, extrapolate); lapps.lua = apps (kmeans, classify, acquire,
-bob, ga, de, sa, ls, sample, anomaly); tut.md/tut.html =
-ten-lecture REPL tutorial (307 worked prompts; rebuild html:
-`make tut.html`); style.md = read-fast cheat sheet.
+bob, ga, de, sa, ls, sample, anomaly); docs/tut.md =
+ten-lecture REPL tutorial (307 worked prompts; rendered at
+https://aiez.github.io/luamine/); docs/style.md = read-fast
+cheat sheet.
 
 ## NAME
 
@@ -108,7 +109,7 @@ ten-lecture REPL tutorial (307 worked prompts; rebuild html:
     konfig    https://github.com/aiez/konfig      shared Makefile, dotfiles
     kah       https://github.com/aiez/kahlua     utility library, same style
     moot      http://github.com/timm/moot  optimization datasets
-    style     https://github.com/aiez/luamine#file-style-md  coding conventions
+    style     https://github.com/aiez/luamine/blob/main/docs/style.md  coding conventions
 
 ## LICENSE
 

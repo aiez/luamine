@@ -139,33 +139,3 @@ sequences are "[[" Comment "]]","--" Comment,C-string end sequences
 end style
 endef
 export LUASSH
-
-# embedded style: readable column, boxed vignettes, zebra tables
-define HTMLCSS
-<style>
-body{max-width:50em;margin:auto;padding:0 1em;color:#222;
-  font:17px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}
-code,pre,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-pre{background:#f6f8fa;padding:1em;overflow-x:auto;border-radius:6px}
-code{background:#f6f8fa;padding:.1em .3em;border-radius:4px;font-size:90%}
-pre code{background:none;padding:0}
-h1,h2{border-bottom:1px solid #eee;padding-bottom:.3em}
-blockquote{border-left:4px solid #7b68ee;margin-left:0;
-  padding:.1em 1em;background:#f8f7ff;border-radius:0 6px 6px 0}
-table{border-collapse:collapse;margin:1em 0}
-td,th{border:1px solid #ddd;padding:.3em .6em;text-align:left}
-tr:nth-child(even){background:#f6f8fa}
-#TOC{background:#f6f8fa;padding:1em 2em;border-radius:6px}
-#TOC ul{list-style:none;padding-left:1em}
-a{color:#1d4ed8;text-decoration:none} a:hover{text-decoration:underline}
-hr{border:none;border-top:2px solid #eee;margin:2em 0}
-</style>
-endef
-export HTMLCSS
-
-%.html: %.md Makefile ## md -> styled html (re-renders on css edit)
-	@echo "$$HTMLCSS" > /tmp/$*-css.html
-	pandoc $< -f gfm -s --toc --toc-depth=2 \
-	  --metadata title="$*" \
-	  --metadata date="rendered $$(date +%Y-%m-%d)" \
-	  -H /tmp/$*-css.html -o $@

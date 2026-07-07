@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- style: https://github.com/aiez/luamine#file-style-md
+-- style: https://github.com/aiez/luamine/blob/main/docs/style.md
 local help = [[
 # AI primitives: Num, Sym, Cols, dist, tree
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license

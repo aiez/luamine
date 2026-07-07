@@ -73,7 +73,7 @@ function Sym.mid(i)      return ... end       -- :mid
 ```lua
 #!/usr/bin/env lua
 -- conventions:
---   https://github.com/aiez/luamine#file-style-md
+--   https://github.com/aiez/luamine/blob/main/docs/style.md
 local help = [[
 # one-line title
 (c) 2026 Tim Menzies <timm@ieee.org> MIT license
@@ -165,9 +165,9 @@ eg["--Sym"] = function(    sym)
 Schema (Caps=`Num`, `X/-/+/!`, rows sorted by `disty`) in
 `../konfig/style_code.md`. Lua: header parsed by `Cols.new`.
 
-## Header file (gist landing)
-Structure (comma-prefix sort, badges, man-page sections, TOC
-anchors `#file-name-ext`) in `../konfig/style_gist.md`.
+## README (repo landing)
+Structure (badges, man-page sections, TOC) in
+`../../konfig/style_gist.md`.
 
 ## Section markers
 Two levels:

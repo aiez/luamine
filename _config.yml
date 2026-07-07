@@ -1,0 +1,26 @@
+# GitHub Pages: just-the-docs, served from repo root so README.md is the homepage.
+title: luamine
+description: "LUA MINing Engines: lots of useful learners"
+remote_theme: just-the-docs/just-the-docs
+plugins:
+  - jekyll-remote-theme
+
+aux_links:
+  GitHub: https://github.com/aiez/luamine
+
+# front matter injected here so the md files stay clean on github.com
+defaults:
+  - scope: {path: "README.md"}
+    values: {layout: default, title: Home, nav_order: 1, permalink: /}
+  - scope: {path: "docs/tut.md"}
+    values: {layout: default, title: Tutorial, nav_order: 2}
+  - scope: {path: "docs/style.md"}
+    values: {layout: default, title: Style, nav_order: 3}
+
+exclude:
+  - Makefile
+  - banner.txt
+  - todo.md
+  - "*.rockspec"
+  - "*.rock"
+  - "*.original.md"

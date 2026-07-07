@@ -58,9 +58,9 @@ ten significant digits.
     git clone http://github.com/timm/moot ~/gits/moot
     cd luamine && lua -i
 
-Source files: [lib.lua](https://github.com/aiez/luamine#file-lib-lua) (helpers),
-[luamine.lua](https://github.com/aiez/luamine#file-luamine-lua) (AI primitives),
-[lapps.lua](https://github.com/aiez/luamine#file-lapps-lua) (applications) —
+Source files: [lib.lua](https://github.com/aiez/luamine/blob/main/lib.lua) (helpers),
+[luamine.lua](https://github.com/aiez/luamine/blob/main/luamine.lua) (AI primitives),
+[lapps.lua](https://github.com/aiez/luamine/blob/main/lapps.lua) (applications) —
 each a few hundred lines. Words in SMALL CAPS like
 [ACQ](#glossary) are defined in the [glossary](#glossary),
 cited in full in the [references](#refs); new to Lua? start
