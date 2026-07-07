@@ -13,6 +13,24 @@ plugins:
 aux_links:
   GitHub: https://github.com/aiez/luamine
 
+# LHS sidebar: man-page section anchors (homepage) + source files.
+# hide_icon hides the external-link arrow so they read as nav items.
+nav_external_links:
+  - {title: "NAME",     url: "https://aiez.github.io/luamine/#name",     hide_icon: true}
+  - {title: "SYNOPSIS", url: "https://aiez.github.io/luamine/#synopsis", hide_icon: true}
+  - {title: "OPTIONS",  url: "https://aiez.github.io/luamine/#options",  hide_icon: true}
+  - {title: "DATA",     url: "https://aiez.github.io/luamine/#data",     hide_icon: true}
+  - {title: "TESTS",    url: "https://aiez.github.io/luamine/#tests",    hide_icon: true}
+  - {title: "OUTPUT",   url: "https://aiez.github.io/luamine/#output",   hide_icon: true}
+  - {title: "EXIT",     url: "https://aiez.github.io/luamine/#exit",     hide_icon: true}
+  - {title: "SEE ALSO", url: "https://aiez.github.io/luamine/#see-also", hide_icon: true}
+  - {title: "LICENSE",  url: "https://aiez.github.io/luamine/#license",  hide_icon: true}
+  - {title: "AUTHOR",   url: "https://aiez.github.io/luamine/#author",   hide_icon: true}
+  - {title: "lib.lua",     url: "https://github.com/aiez/luamine/blob/main/lib.lua"}
+  - {title: "luamine.lua", url: "https://github.com/aiez/luamine/blob/main/luamine.lua"}
+  - {title: "lapps.lua",   url: "https://github.com/aiez/luamine/blob/main/lapps.lua"}
+  - {title: "Makefile",    url: "https://github.com/aiez/luamine/blob/main/Makefile"}
+
 # front matter injected here so the md files stay clean on github.com;
 # render_with_liquid off for our pages only (lua `{{...}}` literals break
 # Liquid) -- theme scss assets need Liquid, so no blanket scope

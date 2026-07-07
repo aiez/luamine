@@ -16,10 +16,6 @@ git clone https://github.com/aiez/luamine luamine && cd luamine
 lua lapps.lua --all
 ```
 
-**Sections:** [NAME](#name) | [SYNOPSIS](#synopsis) | [OPTIONS](#options) | [DATA](#data) | [TESTS](#tests) | [OUTPUT](#output) | [EXIT](#exit) | [SEE ALSO](#see-also) | [LICENSE](#license) | [AUTHOR](#author)
-
-**Files:** [lib.lua](lib.lua) | [luamine.lua](luamine.lua) | [lapps.lua](lapps.lua) | [tut.md](docs/tut.md) | [luamine-2.0.0-1.rockspec](luamine-2.0.0-1.rockspec) | [Makefile](Makefile) | [style.md](docs/style.md)
-
 lib.lua = generic helpers (list, stats, csv, cli, o);
 luamine.lua = AI primitives (Num, Sym, Cols, dist, tree, like,
 pick, extrapolate); lapps.lua = apps (kmeans, classify, acquire,
